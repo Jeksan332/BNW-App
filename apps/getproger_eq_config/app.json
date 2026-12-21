@@ -1,0 +1,125 @@
+{
+  "id": "getproger_eq_config",
+  "title": "EQ DSP BMW M",
+  "description": "ID7 / ID8 audio equalizer development build",
+  "version": "0.0.22",
+  "vendor": "GetProger",
+  "license": "MIT",
+  "loggingId": "EQCF",
+  "iconGlyph": "EQ",
+  "signals": {
+    "de.bmw.infotainment.am.audiocontrol.AudioControl": {
+      "_instances": "1",
+      "_optional": "Group volume range unavailable",
+      "_methods": ["getGroupVolumeParameter", "getGroupVolume"],
+      "_broadcasts": ["groupVolumeChanged"],
+      "currentVolGroup": "rs"
+    },
+    "de.bmw.infotainment.gp.gongplayer.IGPCommand": {
+      "_instances": "1",
+      "_optional": "Signal tone information unavailable",
+      "_methods": ["getAllSampleSets"],
+      "sampleSetStatus": "r"
+    },
+    "org.genivi.am.commandinterface.CommandControl": {
+      "_instances": "1",
+      "_optional": "Audio manager unavailable",
+      "_methods": [
+        "getListMainSinks",
+        "getListMainSinkSoundProperties",
+        "setMainSinkSoundProperty"
+      ],
+      "_broadcasts": [
+        "volumeChanged",
+        "mainSinkSoundPropertyChanged"
+      ]
+    }
+  },
+  "screens": [
+    {
+      "name": "MAIN",
+      "kind": "canvas",
+      "title": "EQ DSP BMW M",
+      "buttons": [],
+      "contentAlign": "top"
+    }
+  ],
+  "settings": [
+    {
+      "key": "layout",
+      "label": "Layout",
+      "type": "choice",
+      "default": "full",
+      "options": [
+        [
+          "standard",
+          "Standard"
+        ],
+        [
+          "full",
+          "Full screen"
+        ]
+      ]
+    },
+    {
+      "key": "renderer",
+      "label": "Renderer",
+      "type": "choice",
+      "default": "auto",
+      "options": [
+        [
+          "auto",
+          "Automatic"
+        ],
+        [
+          "software",
+          "Software"
+        ]
+      ]
+    },
+    {
+      "key": "language",
+      "label": "Language / Язык",
+      "type": "choice",
+      "default": "ru",
+      "options": [
+        [
+          "ru",
+          "Русский"
+        ],
+        [
+          "en",
+          "English"
+        ]
+      ]
+    },
+    {
+      "key": "skin",
+      "label": "Appearance / Оформление",
+      "type": "choice",
+      "default": "m",
+      "options": [
+        [
+          "m",
+          "G80 M DRIVE"
+        ],
+        [
+          "ice",
+          "FROZEN BLUE"
+        ],
+        [
+          "amber",
+          "M NIGHT"
+        ],
+        [
+          "redline",
+          "REDLINE"
+        ],
+        [
+          "titanium",
+          "TITANIUM"
+        ]
+      ]
+    }
+  ]
+}
