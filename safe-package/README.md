@@ -21,4 +21,6 @@ node safe-package/test-package.js /tmp/eq-candidate/e2e
 
 The package integration test uses a mock HMI and mock AudioManager; it checks that startup writes nothing, the UI renders, changing the 100 Hz band changes only that band, and Flat restores it. No hardware connection is made. The access-adapter test verifies denial of unsupported services, volume writes, other sinks, other properties and bad ranges.
 
+For a separate test identity, `python3 safe-package/build.py --lab --out /tmp/eq-candidate` creates `getproger_eq_config_lab@0.0.23.tgz`. The app identity, resource IDs, entry point and configuration are distinct from the installed main app. The mock HMI checks pass for both identities; coexistence on actual hardware is still unverified. A LAB build must not be presented as a production update.
+
 Before a public release: confirm startup/tile and supported app-specific permissions with ID7 and ID8 test units, audio readback and audible response on target equipment, safe uninstall and repeat launch. Do not mark the candidate as production-ready on the basis of simulator tests.
