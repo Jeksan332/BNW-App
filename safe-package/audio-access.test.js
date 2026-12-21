@@ -1,0 +1,22 @@
+'use strict';
+const assert = require('assert').strict;
+const {create} = require('./audio-access');
+const calls=[];const proxy={async init(){},async callMethod(...args){calls.push(args);return {amError:0};},async subscribe(s){calls.push(s.name);}};
+const adapter=create({async buildProxy(c,i){assert.equal(i,'1');return proxy;}},()=>({}));
+(async()=>{
+ const iface='org.genivi.am.commandinterface.CommandControl';
+ await assert.rejects(adapter.proxy('unrelated.service','1'));
+ await assert.rejects(adapter.proxy(iface,'2'));
+ const h=await adapter.proxy(iface,'1');assert.equal(h.callMethod,undefined);
+ await assert.rejects(adapter.call({},'getListMainSinks',{}));
+ await assert.rejects(adapter.call(h,'getListMainSinkSoundProperties',{sinkID:2}));
+ await assert.rejects(adapter.call(h,'setMainSinkSoundProperty',{sinkID:1,soundProperty:{type:1,value:0}}));
+ await assert.rejects(adapter.call(h,'setMainSinkSoundProperty',{sinkID:1,soundProperty:{type:2,value:11}}));
+ await assert.rejects(adapter.call(h,'setMainSinkSoundProperty',{sinkID:2,soundProperty:{type:2,value:0}}));
+ await assert.rejects(adapter.call(h,'setVolume',{sinkID:1,volume:0}));
+ await assert.rejects(adapter.on(h,'otherEvent',()=>{}));assert.equal(calls.length,0);
+ await adapter.call(h,'getListMainSinks',{});await adapter.call(h,'getListMainSinkSoundProperties',{sinkID:1});
+ await adapter.call(h,'setMainSinkSoundProperty',{sinkID:1,soundProperty:{type:2,value:1}});
+ await adapter.on(h,'volumeChanged',()=>{});assert.equal(calls.length,4);
+ console.log('PASS narrow audio interface rejects all out-of-scope requests');
+})().catch(err=>{console.error(err);process.exitCode=1;});

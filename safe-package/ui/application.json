@@ -1,0 +1,61 @@
+{
+  "schemaVersion": "1.3.0",
+  "application": {
+    "uuid": "d61bcae5-9ac8-58ec-9ad5-1202eae44128",
+    "type": "OnlineApp",
+    "name": "getproger_eq_config",
+    "vendor": "GetProger",
+    "version": "0.0.22",
+    "defaultLanguage": "en_GB",
+    "stringBundleUuid": "cf4d5412-7dbc-59fe-b1e2-efa6f49e15e8",
+    "resourceBundleUuid": "0d3df826-3fb4-5310-ac4e-101c4872dec9",
+    "entryPoints": [
+      {
+        "name": "GETPROGER_EQ_CONFIG_ENTRY",
+        "uuid": "7edc9442-f860-5ad7-bb3d-f8942f3ad64f",
+        "textId": "SID_GETPROGER_EQ_CONFIG_TITLE",
+        "icon": "getproger_eq_config_icon.png",
+        "insertionStateId": 20974,
+        "insertionFocusId": 2,
+        "insertionMode": "INSERT_BELOW",
+        "insertionOrder": 0,
+        "insertionPriority": 0,
+        "previewType": "NONE",
+        "bookmarkable": true,
+        "private": false,
+        "appearance": "DEFAULT",
+        "isGroupHeader": false,
+        "insertionGroup": 0
+      }
+    ],
+    "uiDescriptions": [
+      {
+        "applicationFilePath": "./uiDescriptions/ID7/application.xml",
+        "uiDescriptionFilePath": "./uiDescriptions/ID7/uiDescription.json",
+        "hmi": [
+          "ID7"
+        ]
+      },
+      {
+        "applicationFilePath": "./uiDescriptions/ID8/application.xml",
+        "uiDescriptionFilePath": "./uiDescriptions/ID8/uiDescription.json",
+        "hmi": [
+          "ID8"
+        ]
+      }
+    ],
+    "variantGroups": [
+      {
+        "stringsPath": "./variantGroups/Common/texts",
+        "resourcesPath": "./variantGroups/Common/images",
+        "hmi": [
+          "ID7",
+          "ID8"
+        ],
+        "brands": [
+          "BMW"
+        ]
+      }
+    ]
+  }
+}

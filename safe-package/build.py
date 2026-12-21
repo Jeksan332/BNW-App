@@ -1,0 +1,66 @@
+#!/usr/bin/env python3
+"""Offline candidate. Creates only a standalone OAP package, not an installer or access-policy patch."""
+import argparse, gzip, hashlib, io, json, pathlib, shutil, tarfile, tempfile
+ROOT=pathlib.Path(__file__).resolve().parent.parent
+HERE=ROOT/'safe-package'; APP=ROOT/'apps/getproger_eq_config'; ID='getproger_eq_config'; VERSION='0.0.23'
+IFACE='org.genivi.am.commandinterface.CommandControl'
+METHODS=['getListMainSinks','getListMainSinkSoundProperties','setMainSinkSoundProperty']
+EVENTS=['volumeChanged','mainSinkSoundPropertyChanged']
+RUNTIME='canvas credits display fonts gauges hmi-text i18n mgu record renderd sheet text-layout themes'.split()
+APP_MODULES='appearance audio controls extra-presets gong hu-audio m-style main model observed-controls preset-data presets profile-model profile-store storage tabs view volume'.split()
+MANIFEST={'proxies':{IFACE:{'instances':['1'],'methods':METHODS,'broadcasts':EVENTS}},'services':{}}
+ACL={'masterAccessTable':[],'masterRegistrationTable':[]}
+
+def put(p,obj): p.parent.mkdir(parents=True,exist_ok=True);p.write_text(json.dumps(obj,ensure_ascii=False,indent=2)+'\n')
+def copy(src,dst):
+    if not src.is_file() or src.is_symlink(): raise ValueError(f'not a regular input: {src}')
+    dst.parent.mkdir(parents=True,exist_ok=True);shutil.copyfile(src,dst)
+def stage(dst):
+    # No generic privileged runtime, tools, SDK, diagnostic modules or prior manifest are copied.
+    for name in APP_MODULES:
+        d=dst/'javascript'/('app.js' if name=='main' else name+'.js');copy(APP/(name+'.js'),d)
+    view=dst/'javascript/view.js';view.write_text(view.read_text().replace('0.0.22','0.0.23 candidate'))
+    kit=dst/'javascript/kit'
+    for name in RUNTIME:copy(ROOT/'kit/runtime'/(name+'.js'),kit/(name+'.js'))
+    copy(HERE/'audio-access.js',kit/'signals.js')
+    copy(ROOT/'kit/runtime/locale.json',kit/'locale.json')
+    for p in (ROOT/'kit/runtime/fonts').glob('*.json'):copy(p,kit/'fonts'/p.name)
+    # Do not let environment variables choose a different endpoint.
+    renderer=kit/'renderd.js';renderer.write_text(renderer.read_text().replace("process.env.MGU_RENDERD_SOCKET ? [process.env.MGU_RENDERD_SOCKET] : ",''))
+    spec=json.loads((APP/'app.json').read_text());spec={k:spec[k] for k in ('id','title','screens','settings')};spec.update(version=VERSION,config=None,startWidget=None,stateIds={'MAIN':1,'SETTINGS':6})
+    put(kit/'app-spec.json',spec)
+    # Use only the independently reviewed declarative app layout, static text and icon.
+    for p in sorted((HERE/'ui').rglob('*')):
+        if p.is_file():
+            if p.suffix not in ('.json','.xml','.png'):raise ValueError(p)
+            copy(p,dst/'rhmiData'/p.relative_to(HERE/'ui'))
+    app_json=dst/'rhmiData/application.json';app=json.loads(app_json.read_text());app['application']['version']=VERSION;put(app_json,app)
+    put(dst/'manifest.json',MANIFEST);put(dst/'permissions.json',ACL)
+    put(dst/'config/base.json',{'rhmiLoadingEnabled':True,'entryPointLoadingEnabled':True,'settings':{ID:{}}})
+    put(dst/'package.json',{'name':ID,'version':VERSION,'description':'EQ DSP BMW M audio-only candidate (unverified on head unit)','main':'javascript/app.js','author':'GetProger','license':'MIT','mguHmi':['ID7','ID8'],'engines':{'node':'>=8.7.0'},'oapAppSettings':{'maxDiskUsage':20971520,'cpuLimit':60,'memoryThresholdKB':196608,'priority':'PRIO_LOW','visibility':'FOREGROUND','latencyClass':'FOREGROUND','loggingId':'EQCF','userLoginRequired':False,'backgroundPriority':200,'someipManifest':'manifest.json'}})
+    put(dst/'npm-shrinkwrap.json',{'name':ID,'version':VERSION,'lockfileVersion':1})
+    for name in ('LICENSE','LICENSE.third-party','THIRD_PARTY_NOTICES.md'):copy(ROOT/name,dst/name)
+
+def validate(dst):
+    assert json.loads((dst/'manifest.json').read_text())==MANIFEST
+    assert json.loads((dst/'permissions.json').read_text())==ACL
+    assert not (dst/'node_modules').exists()
+    for p in dst.rglob('*'):
+        if p.is_symlink():raise ValueError(p)
+        if p.is_file() and any(x in p.relative_to(dst).parts for x in ('tools','someipdefs','node_modules','oapgen','native')):raise ValueError(p)
+    for hmi in ('ID7','ID8'):
+        for name in ('application.xml','uiDescription.json'):assert (dst/'rhmiData/uiDescriptions'/hmi/name).is_file()
+    assert (dst/'javascript/app.js').is_file()
+
+def pack(dst,out):
+    with out.open('wb') as f, gzip.GzipFile(filename='',mode='wb',fileobj=f,mtime=0) as g, tarfile.open(fileobj=g,mode='w',format=tarfile.PAX_FORMAT) as t:
+        for p in sorted(dst.rglob('*')):
+            if not p.is_file():continue
+            b=p.read_bytes();info=tarfile.TarInfo('package/'+p.relative_to(dst).as_posix());info.size=len(b);info.mode=0o644;info.mtime=0;t.addfile(info,io.BytesIO(b))
+
+if __name__=='__main__':
+    ap=argparse.ArgumentParser();ap.add_argument('--out',type=pathlib.Path,required=True);args=ap.parse_args();args.out.mkdir(parents=True,exist_ok=True)
+    with tempfile.TemporaryDirectory() as work:
+        dst=pathlib.Path(work)/'source';dst.mkdir();stage(dst);validate(dst);out=args.out/f'{ID}@{VERSION}.tgz';pack(dst,out)
+        print(out, hashlib.sha256(out.read_bytes()).hexdigest(), out.stat().st_size)
+        print('Candidate only; no verified HMI launch on physical hardware.')
