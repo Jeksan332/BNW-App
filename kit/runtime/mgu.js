@@ -20,13 +20,15 @@
  */
 const fs = require('fs');
 const path = require('path');
-const { OnlineApp, logging } = require('oap-sdk');
+let OnlineApp,logging;
+try {const sdk=require('oap-sdk');OnlineApp=sdk.OnlineApp;logging=sdk.logging;}catch(_){/* host SDK missing: handled below without a private replacement */}
 const themes = require('./themes');
 const { Display } = require('./display');
 const { HmiText } = require('./hmi-text');
 const { listSheet } = require('./sheet');
 
-const sdkLog = logging.getSDKLogger();
+let sdkLog;try{sdkLog=logging.getSDKLogger();}catch(_){}
+if(!sdkLog||['info','warn','error','debug'].some(k=>typeof sdkLog[k]!=='function'))sdkLog={info(){},warn(){},error(){},debug(){}};
 const SPEC = JSON.parse(fs.readFileSync(path.join(__dirname, 'app-spec.json'), 'utf8'));
 
 /* ---------------- paths ---------------- */
@@ -293,10 +295,11 @@ class Ui {
     _image(name, img, cell) {
         const st = this._img[name] || (this._img[name] = { n: 0, live: [], busy: null, next: null });
         // coalesce: if a push is in flight, remember only the newest frame
+        if (st.unsupported) return Promise.resolve();
         if (st.busy) { st.next = img; return st.busy; }
         const run = async (frame) => {
-            const c = this.comp(name);
-            if (!c) return;
+            const c = this.rhmi && this.rhmi.getByName(name);
+            if(!c){if(this.id8) {st.unsupported=true;log.info('screen has no bitmap component; native rows remain');}return;}
             // a frame identical to the one on screen (parked car, steady values) is not encoded and
             // pushed again - that is most of a frame's cost. Re-sent every 5 s anyway, and after the
             // screen is opened again (_setVisible), in case the HMI dropped it.
@@ -315,7 +318,13 @@ class Ui {
             await rb.createResourceHandles([file]);
             const handle = rb.getResourceHandle(file);
             if (first) log.info('image ' + name + ': handle ' + JSON.stringify(handle));
-            await c.setValue(0, cell || 'Graphic', handle, 'Asset');
+            try{await c.setValue(0,cell||'Graphic',handle,'Asset');}catch(e){
+                try{await rb.destroyResourceHandles([file]);}catch(_){}
+                const reason=String(e&&e.code||'')+' '+String(e&&e.message||e);
+                if(this.id8&&/(UNKNOWN|UNSUPPORTED|INVALID)[ _-]*CELL|no graphic cell/i.test(reason)){
+                    st.unsupported=true;log.info('ID8 bitmap cell unsupported; native controls remain available');return;
+                }throw e;
+            }
             this.timing.png += t1 - t0; this.timing.push += Date.now() - t1;       // for the loop's log line
             if (px) { st.lastPx = Buffer.from(px); st.lastPush = Date.now(); }       // a copy: the canvas may be drawn on again
             if (first) { st.shown = true; log.info('image ' + name + ': shown after ' + (Date.now() - t0) + ' ms'); }
@@ -438,6 +447,7 @@ class Widget {
     /** Show a drawn image (canvas.js Canvas) in a placed widget (cell: app.json startWidget.image). */
     image(spawnId, img) {
         const st = this._img[spawnId] || (this._img[spawnId] = { n: 0, live: [], busy: null, next: null });
+        if (st.unsupported) return Promise.resolve();
         if (st.busy) { st.next = img; return st.busy; }
         const cell = this.spec.image || 'BackgroundImage1';
         const run = async (frame) => {
@@ -549,6 +559,7 @@ async function run(impl) {
     }
 }
 async function runInner(impl) {
+    if(typeof OnlineApp!=='function'){log.error('host oap-sdk missing or unsupported; not starting, no substitute SDK');return null;}
     const app = new OnlineApp();
     log.info('starting ' + SPEC.id + ' ' + SPEC.version);
     // interfaces this unit lacks, which the installer left out (app.json "_optional")
@@ -559,27 +570,73 @@ async function runInner(impl) {
     // lifecycle as BMW's M Laptimer does it: report ACTIVE as soon as the app
     // status channel is up (otherwise MainApp stops the app right after start),
     // report HMI visibility, and exit when MainApp asks us to shut down
-    const active = () => Promise.resolve().then(() => app.registerActive())
-        .then(() => log.info('registered active')).catch((e) => log.warn('registerActive: ' + e));
-    app.on('appStatusProxyReady', active);
-    app.on('shutdown', () => { log.info('shutdown requested by MainApp'); setTimeout(() => process.exit(0), 200); });
-    // home-screen widget: MainApp hands it over (now or whenever one is placed)
-    const widget = new Widget(SPEC.startWidget);
-    if (SPEC.startWidget) {
-        patchStartWidgetEvents(app);
-        app.on('startWidgetInitialized', (rhmiApp) => { log.info('widget initialized'); widget.attach(rhmiApp); });
+    const Life=require('./entry-lifecycle');
+    const mainName=(SPEC.screens&&SPEC.screens[0]&&SPEC.screens[0].name)||'MAIN';
+    const gfx=(SPEC.screens&&SPEC.screens[0]&&SPEC.screens[0].kind==='canvas')?mainName+'_GFX':null;
+    let entryUuids=[];
+    // Only the app's own, packaged declaration; no global registry or service preferences are changed.
+    for(const dir of [path.join(APP_ROOT,'rhmiData'),path.join(__dirname,'..','..','rhmiData')]){
+        try { const d=JSON.parse(fs.readFileSync(path.join(dir,'application.json'),'utf8')).application;
+            if(d.name!==SPEC.id)continue;
+            const own=(d.entryPoints||[]).map(e=>e.uuid).filter(u=>typeof u==='string');
+            if(own.length===1){entryUuids=own;break;}
+        }catch(_){}
     }
-    await app.start();
-    active();
-    if (!app.rhmiApplication) {
-        // The SDK did not create the app's screens: nothing can be shown. Stay up (idle) rather than throw: a
-        // crash makes CorruptAppsHandler wipe the app's data, and a second one uninstalls it (issue #39).
-        log.error('the SDK created no RHMI application, so the app has no screens and does not start. ' +
-            'Causes: the SDK config has rhmiLoadingEnabled off (an SDK extracted from a newer donor app; build.py ' +
-            'turns it on - rebuild the app), a CONFIG_STATE start, or the HMI could not load the app\'s resources ' +
-            '(see the SDK_ lines above). Idle until MainApp stops it.');
-        return;
+    const entries=new Life.Entries(entryUuids,log);
+    let begun=false,stopped=false,pendingUi=null,live=null,installed=false,receivedTap=false,activeFlight=null;
+    const isId8=()=>{try{return !!(app.rhmiApplication&&app.rhmiApplication.getByName('KIT_HMI_ID8'));}catch(_){return false;}};
+    const foregroundReasons=['ENTRY_POINT','BOOKMARK','LUM','TRIGGER_HMI','SPEECH_COMMAND','START_WIDGET'];
+    const reportedForeground=()=>{try{const v=typeof app.getVisibilityData==='function'&&app.getVisibilityData();return foregroundReasons.includes(String(v&&v.reason||app.startReason||''));}catch(_){return false;}};
+    const active=()=>{if(stopped||typeof app.registerActive!=='function')return Promise.resolve();
+        // On iDrive 8 a background launch need not be made foreground; an actual own-tile tap can register later.
+        if(isId8()&&!receivedTap&&!reportedForeground())return Promise.resolve();
+        if(activeFlight)return activeFlight;
+        activeFlight=Promise.resolve().then(()=>app.registerActive()).then(()=>log.info('registered active'),e=>log.warn('registerActive: '+e)).then(()=>{activeFlight=null;});
+        return activeFlight;};
+    app.on('appStatusProxyReady',active);
+    app.on('shutdown',()=>{stopped=true;entries.stop();log.info('shutdown requested by MainApp');setTimeout(()=>process.exit(0),200);});
+    const widget=new Widget(SPEC.startWidget);
+    if(SPEC.startWidget){patchStartWidgetEvents(app);app.on('startWidgetInitialized',rh=>{widget.attach(rh);});}
+    // Subscribe before SDK start: a foreground tap can arrive before start() settles or before RHMI exists.
+    const ask=uuid=>{if(stopped||!entries.has(uuid))return;const first=!receivedTap;receivedTap=true;entries.ask(uuid);if(begun){if(first&&isId8())active();ensureUi();}};
+    app.on('entryPointExecute',(uuid,reason,name)=>{log.info('entry point '+String(name||'')+' ('+String(reason||'')+')');ask(uuid);});
+    widget.onTap(()=>ask(entryUuids[0]));
+    function ensureUi(){
+        if(stopped||!begun)return Promise.resolve(null);
+        if(live)return Promise.resolve(live);
+        if(pendingUi)return pendingUi;
+        if(installed)return Promise.resolve(null); // never start a second copy, including after a partial setup
+        pendingUi=(async()=>{
+            const end=Date.now()+5200; let gap=45;
+            while(!stopped&&!Life.readyModel(app.rhmiApplication,mainName,gfx)&&Date.now()<end){
+                await Life.sleep(Math.min(gap,Math.max(1,end-Date.now())));gap=Math.min(300,gap*2);
+            }
+            if(stopped)return null;
+            if(!Life.readyModel(app.rhmiApplication,mainName,gfx)){
+                log.warn('RHMI/MAIN unavailable after 5.2 s; idle. A new valid tile tap rechecks.');return null;
+            }
+            installed=true;
+            const c=await initializeScreen();if(!stopped)live=c;return c;
+        })().catch(e=>{log.error('RHMI setup: '+String(e&&e.message||e));return null;})
+            .then(v=>{pendingUi=null;return v;});
+        return pendingUi;
     }
+    const startSdk=Promise.resolve().then(()=>app.start()).then(()=>{
+        if(stopped)return null;begun=true;active();
+        if(!receivedTap){try{
+            const v=typeof app.getVisibilityData==='function'&&app.getVisibilityData();
+            const r=String(v&&v.reason||app.startReason||'');
+            const uuid=typeof app.getLastExecutedEntryPointUuid==='function'&&app.getLastExecutedEntryPointUuid();
+            // Never reopen an old tile on a background/CONFIG startup.
+            if(foregroundReasons.indexOf(r)>=0&&entries.has(uuid))entries.ask(uuid);
+        }catch(e){log.warn('entry metadata unavailable');}}
+        return ensureUi();
+    });
+    const bounded=await Life.within(startSdk,12500);
+    if(bounded.error)throw bounded.error;
+    if(bounded.timeout)log.warn('SDK startup pending beyond 12.5 s; no duplicate SDK start');
+    return bounded.value||null;
+    async function initializeScreen() {
     const ui = new Ui(app);
     const settings = new Settings(SPEC.settings);
     const display = new Display(ui, log, SPEC, settings, () => themes.theme(settings.get('theme')));
@@ -699,6 +756,11 @@ async function runInner(impl) {
         Promise.resolve().then(() => (shown ? app.registerHmiVisible() : app.unregisterHmiVisible()))
             .catch((e) => log.warn('hmi visible: ' + e));
         const open = [].concat.apply([], Object.keys(stack || {}).map((k) => stack[k] || []));
+        // Some ID8 SDKs signal a foreground root without numeric state IDs. An empty root does not mean
+        // MAIN closed. Retain the state established by open/explicit visibility; never open on this signal.
+        if(ui.id8 && shown && ![].concat(stack.ROOT_APP||[]).some(id=>typeof id==='number')){
+            return;
+        }
         tracked.forEach((s) => {
             const st = ui.comp(s.name);
             if (st) ui._setVisible(s.name, open.indexOf(st.getId ? st.getId() : -1) >= 0);
@@ -708,37 +770,30 @@ async function runInner(impl) {
         });
     });
 
-    // entry points (tiles): map them to the main screen once, up front, like
-    // BMW's own apps do; a tap then only opens the mapped state
-    const mainName = (SPEC.screens && SPEC.screens[0] && SPEC.screens[0].name) || 'MAIN';
-    let entryUuids = [];
-    try {
-        const appDesc = JSON.parse(fs.readFileSync(path.join(APP_ROOT, 'rhmiData', 'application.json'), 'utf8'));
-        entryUuids = ((appDesc.application && appDesc.application.entryPoints) || []).map((e) => e.uuid);
-    } catch (e) { log.warn('no rhmiData/application.json: ' + e); }
-    const mainState = ui.comp(mainName);
-    const mapped = {};
-    await Promise.all(entryUuids.map((uuid) => ui.rhmi.mapEntryState(uuid, mainState)
-        .then(() => { mapped[uuid] = true; log.info('mapped entry ' + uuid + ' -> ' + mainName); })
-        .catch((e) => log.error('map entry state', e))));
-    let opening = null;
-    const openEntry = (uuid) => {
-        if (opening) return opening;   // MainApp can send the same tap twice
-        const map = mapped[uuid] ? Promise.resolve() : ui.rhmi.mapEntryState(uuid, mainState).then(() => { mapped[uuid] = true; });
-        opening = map
-            .then(() => (mainState && mainState.updateResources ? mainState.updateResources().catch(() => {}) : null))
-            .then(() => ui.rhmi.openEntryState(uuid))
-            .then(() => ui._setVisible(mainName, true))
-            .catch((e) => log.error('open entry state', e))
-            .then(() => { opening = null; });
-        return opening;
+    // Map is independent of initialized(): a slow or missing answer cannot block the tile listener.
+    const mainState=ui.comp(mainName);
+    let nativeEntry=null, ownInitDone=false;
+    const mapOwn=async uuid=>{
+        // Some ID8 SDKs give the app its own managed tile object. Initialize that object only.
+        // Never set availability/policy, register other apps' entries, or invent an SDK object.
+        if(ui.id8 && typeof app.getEntryPoints==='function'){
+            if(!nativeEntry){
+                const eps=app.getEntryPoints();
+                if(Array.isArray(eps))nativeEntry=eps.find(ep=>{try{return ep&&typeof ep.getDescription==='function'&&ep.getDescription().uuid===uuid;}catch(_){return false;}});
+            }
+            if(nativeEntry&&!ownInitDone&&typeof nativeEntry.init==='function'){await nativeEntry.init();ownInitDone=true;}
+        }
+        return ui.rhmi.mapEntryState(uuid,mainState);
     };
-    // a tap on the home-screen widget opens the app
-    widget.onTap(() => { if (entryUuids[0]) openEntry(entryUuids[0]); });
-    app.on('entryPointExecute', (uuid, reason, name) => {
-        log.info('entry point ' + name + ' (' + reason + ')');
-        openEntry(uuid);
+    entries.attach({
+        visible:()=>ui.isVisible(mainName),
+        map:mapOwn,
+        open:uuid=>ui.rhmi.openEntryState(uuid),
+        resources:()=>mainState&&typeof mainState.updateResources==='function'?mainState.updateResources():null,
+        accept:()=>ui._setVisible(mainName,true)
     });
+    let mainWasVisible=false;
+    ui.onVisible((n,yes)=>{if(n!==mainName)return;if(mainWasVisible&&!yes)entries.cancel();mainWasVisible=!!yes;});
 
     // never let a UI call that the HMI does not answer block the app start:
     // MainApp shows "loading app" until initialized() is called
@@ -760,14 +815,17 @@ async function runInner(impl) {
         .map((st) => st.updateResources())), 4000);
     await step('settings screen', wireSettings(ctx), 3000);
     if (impl && impl.start) await step('app start', Promise.resolve().then(() => impl.start(ctx)), 5000);
-    await app.initialized();
-    log.info('initialized (start reason ' + app.startReason + ')');
-    // launched by a tile tap / bookmark: the execute event came before we
-    // listened, so open the screen ourselves (M Laptimer does the same)
-    const lastEntry = app.getLastExecutedEntryPointUuid && app.getLastExecutedEntryPointUuid();
-    if (lastEntry && ['ENTRY_POINT', 'BOOKMARK', 'LUM'].indexOf(String(app.startReason)) >= 0) openEntry(lastEntry);
-    process.on('unhandledRejection', (e) => log.error('unhandled', e));
+    if(stopped)return null;
+    if(typeof app.initialized!=='function'){log.error('SDK cannot acknowledge initialized; app kept idle');return null;}
+    const report=Promise.resolve().then(()=>app.initialized()).then(()=>{
+        if(stopped)return;log.info('initialized (start reason '+app.startReason+')');entries.enable();
+    });
+    const ready=await Life.within(report,1400);
+    if(ready.error){log.error('SDK initialization acknowledgement rejected');return null;}
+    if(ready.timeout)log.warn('SDK initialization acknowledgement pending; no duplicate or premature open');
+    process.on('unhandledRejection',(e)=>log.error('unhandled',e));
     return ctx;
+    }
 }
 
 module.exports = { run, log, Settings, SPEC };

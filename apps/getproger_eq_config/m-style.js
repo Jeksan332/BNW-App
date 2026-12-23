@@ -25,15 +25,15 @@ function backdrop(r,t) {
     r.clear(t.bg);
     if(!r.quad||!r.gradientRect){r.fillRect(0,40,1600,480,t.panel);return;}
     const m=t.style==='neon';
-    r.gradientRect(0,36,1600,484,m?[[0,'#001333'],[0.43,'#004dcc'],[1,'#001c52']]:[[0,t.bg],[0.55,t.active],[1,t.bg]]);
+    r.gradientRect(0,36,1600,484,m?[[0,'#0a1a34'],[0.43,'#2454a8'],[1,'#102549']]:[[0,t.bg],[0.55,t.active],[1,t.bg]]);
     function band(x,w,c){r.quad([[x,36],[x+w,36],[x+w-285,520],[x-285,520]],c);}
-    band(-10,520,m?'#041530':t.bg);
-    band(735,320,m?'#002157':t.panel);
-    band(1055,225,m?'#0058db':t.active);
-    band(1280,270,m?'#002a69':t.panel);
-    band(1550,58,m?'#0066ad':t.accent);
-    band(1608,37,m?'#0645bd':t.active);
-    band(1645,45,m?'#ac004a':t.select);
-    band(1690,285,m?'#001943':t.bg);
+    band(-10,520,m?'#0b1930':t.bg);
+    band(735,320,m?'#122b51':t.panel);
+    band(1055,225,m?'#2059ad':t.active);
+    band(1280,270,m?'#183761':t.panel);
+    band(1550,58,m?'#337ba5':t.accent);
+    band(1608,37,m?'#284f9b':t.active);
+    band(1645,45,m?'#ab2a43':t.select);
+    band(1690,285,m?'#102240':t.bg);
 }
 module.exports={mark,rail,colors,backdrop};

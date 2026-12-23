@@ -29,7 +29,7 @@ function draw(r,theme,s,a,profiles) {
     }
     function button(key,label,x,y,w,run,primary){
         const cx=x+w/2,cy=y+19;
-        panel(x,y,w,38,primary?skin.active:skin.button,primary?skin.accent:skin.dim);
+        panel(x,y,w,38,primary?skin.active:skin.button,primary?skin.accent:(skin.edge||skin.dim));
         if(label==='-'||label==='+'){
             r.line(cx-10,cy,cx+10,cy,3,white);
             if(label==='+')r.line(cx,cy-10,cx,cy+10,3,white);
@@ -99,7 +99,7 @@ function draw(r,theme,s,a,profiles) {
         else text(ru?'ШАГИ':'STEPS',1268,137,17,dim,{align:'right'});
         [-10,-5,0,5,10].forEach(v=>{
             const y=MID-v*10;
-            r.line(295,y,1274,y,v===0?2:1,v===0?white:skin.track);
+            r.line(295,y,1274,y,v===0?2:1,v===0?(skin.zero||white):skin.track);
             text(signed(v),280,y+7,19,white,{align:'right'});
         });
         const points=M.eqIds.map((id,i)=>{
@@ -119,7 +119,7 @@ function draw(r,theme,s,a,profiles) {
                 const t=j/32;
                 curve.push([p.x+(q.x-p.x)*t,p.y+(q.y-p.y)*t*t*(3-2*t)]);
             }
-            for(let j=1;j<curve.length;j++)r.line(curve[j-1][0],curve[j-1][1],curve[j][0],curve[j][1],4,white);
+            for(let j=1;j<curve.length;j++)r.line(curve[j-1][0],curve[j-1][1],curve[j][0],curve[j][1],4,skin.curve||white);
         }
         points.forEach(p=>{
             if(!s.available[p.id])return;
@@ -187,7 +187,7 @@ function draw(r,theme,s,a,profiles) {
             r.line(xs[i],206,xs[i],374,1,skin.track);
             text(M.frequencies[i]>=1000?M.frequencies[i]/1000+'k':M.frequencies[i],xs[i],401,16,dim,{align:'center'});
             if(!s.preview&&!s.available[M.eqIds[i]]){text('—',xs[i],432,16,dim,{align:'center'});continue;}
-            if(i&&(s.preview||s.available[M.eqIds[i-1]])){const py=cy-profile.eq[i-1]*8;r.line(xs[i-1],py,xs[i],y,3,skin.accent);}
+            if(i&&(s.preview||s.available[M.eqIds[i-1]])){const py=cy-profile.eq[i-1]*8;r.line(xs[i-1],py,xs[i],y,3,skin.curve||skin.accent);}
             r.circle(xs[i],y,6,skin.bright);
             text((value>0?'+':'')+value,xs[i],432,16,white,{align:'center'});
         }

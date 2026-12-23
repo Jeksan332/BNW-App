@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """Offline candidate. Creates only a standalone OAP package, not an installer or access-policy patch."""
 import argparse, gzip, hashlib, io, json, pathlib, shutil, tarfile, tempfile, uuid
+from native_controls import build_native, BUTTONS
 ROOT=pathlib.Path(__file__).resolve().parent.parent
-HERE=ROOT/'safe-package'; APP=ROOT/'apps/getproger_eq_config'; BASE_ID='getproger_eq_config'; ID=BASE_ID; VERSION='0.0.23'
+HERE=ROOT/'safe-package'; APP=ROOT/'apps/getproger_eq_config'; BASE_ID='getproger_eq_config'; ID=BASE_ID; VERSION='0.0.24'
 IFACE='org.genivi.am.commandinterface.CommandControl'
 METHODS=['getListMainSinks','getListMainSinkSoundProperties','setMainSinkSoundProperty']
 EVENTS=['volumeChanged','mainSinkSoundPropertyChanged']
-RUNTIME='canvas credits display fonts gauges hmi-text i18n mgu record renderd sheet text-layout themes'.split()
-APP_MODULES='appearance audio controls extra-presets gong hu-audio m-style main model observed-controls preset-data presets profile-model profile-store storage tabs view volume'.split()
+RUNTIME='canvas credits display entry-lifecycle fonts gauges hmi-text i18n mgu record renderd sheet text-layout themes'.split()
+APP_MODULES='appearance audio controls extra-presets gong hu-audio m-style main model native-fallback observed-controls preset-data presets profile-model profile-store storage tabs view volume'.split()
 MANIFEST={'proxies':{IFACE:{'instances':['1'],'methods':METHODS,'broadcasts':EVENTS}},'services':{}}
 ACL={'masterAccessTable':[],'masterRegistrationTable':[]}
 
@@ -19,7 +20,7 @@ def stage(dst):
     # No generic privileged runtime, tools, SDK, diagnostic modules or prior manifest are copied.
     for name in APP_MODULES:
         d=dst/'javascript'/('app.js' if name=='main' else name+'.js');copy(APP/(name+'.js'),d)
-    view=dst/'javascript/view.js';view.write_text(view.read_text().replace('0.0.22','0.0.23 candidate'))
+    view=dst/'javascript/view.js';view.write_text(view.read_text().replace('0.0.22',VERSION+' LAB' if ID!=BASE_ID else VERSION+' candidate'))
     kit=dst/'javascript/kit'
     for name in RUNTIME:copy(ROOT/'kit/runtime'/(name+'.js'),kit/(name+'.js'))
     copy(HERE/'audio-access.js',kit/'signals.js')
@@ -28,6 +29,8 @@ def stage(dst):
     # Do not let environment variables choose a different endpoint.
     renderer=kit/'renderd.js';renderer.write_text(renderer.read_text().replace("process.env.MGU_RENDERD_SOCKET ? [process.env.MGU_RENDERD_SOCKET] : ",''))
     spec=json.loads((APP/'app.json').read_text());spec={k:spec[k] for k in ('id','title','screens','settings')};spec.update(version=VERSION,config=None,startWidget=None,stateIds={'MAIN':1,'SETTINGS':6})
+    spec['screens'][0]['buttons']=[[n,e] for n,e,r in BUTTONS]
+    spec['screens'][0]['requireFocusForButtons']=[n for n,e,r in BUTTONS]
     spec['id']=ID
     if ID!=BASE_ID:
         spec['title']='EQ DSP BMW M · LAB';spec['screens'][0]['title']=spec['title']
@@ -38,6 +41,7 @@ def stage(dst):
         if p.is_file():
             if p.suffix not in ('.json','.xml','.png'):raise ValueError(p)
             copy(p,dst/'rhmiData'/p.relative_to(HERE/'ui'))
+    build_native(dst/'rhmiData')
     app_json=dst/'rhmiData/application.json';app=json.loads(app_json.read_text());app['application']['version']=VERSION;put(app_json,app)
     if ID!=BASE_ID:
         # Isolate all RHMI identities and localized text IDs from the existing installed app.

@@ -195,6 +195,7 @@ mgu.run({ start(ctx) {
         language(value){if(!['ru','en'].includes(value))return;s.language=value;settings.set('language',value);if(loop)loop.kick();},
         skin(value){if(!Object.prototype.hasOwnProperty.call(Appearance.skins,value))return;s.skin=value;settings.set('skin',value);if(loop)loop.kick();}
     };
+    const syncNative=require('./native-fallback').bind(ctx,s,a,M);
     ctx.onTab(a.tab);
     if(ctx.onScroll)ctx.onScroll((dy)=>{
         if(s.tab!=='Presets')return false;
@@ -204,7 +205,7 @@ mgu.run({ start(ctx) {
     });
     ctx.onTap((x,y)=>{const target=s.targets.slice().reverse().find(q=>x>=q.x&&x<=q.x+q.w&&y>=q.y&&y<=q.y+q.h);if(target)target.run();});
     if(ctx.onTouch)ctx.onTouch(()=>{});
-    async function render(){const cv=ctx.canvas(1600,520);view.draw(cv,ctx.theme(),s,a,profiles);await ui.image('MAIN_GFX',cv);}
+    async function render(){syncNative();const cv=ctx.canvas(1600,520);view.draw(cv,ctx.theme(),s,a,profiles);await ui.image('MAIN_GFX',cv);}
     loop=ctx.loop('MAIN',3,render);
     async function refresh() {
         try {

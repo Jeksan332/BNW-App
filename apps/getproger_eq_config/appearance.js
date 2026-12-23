@@ -1,6 +1,7 @@
 'use strict';
 const skins={
-    m:{name:'M CLEAN',bg:'#001437',panel:'#052551',track:'#6486b4',accent:'#00e4ff',bright:'#ffffff',select:'#ff0046',active:'#12568a',button:'#09294a',text:'#ffffff',dim:'#d1e4ff',style:'neon'},
+    m:{name:'M CLEAN',bg:'#0a1730',panel:'#102b50',track:'#6685a8',accent:'#76d2f3',bright:'#ffffff',select:'#e9364b',active:'#235779',button:'#122d48',text:'#ffffff',dim:'#c8dcec',style:'neon',
+        curve:'#b8eaff',zero:'#8faac5',edge:'#9cb3ca'},
     ice:{name:'FROZEN BLUE',bg:'#07111d',panel:'#12243a',track:'#2e4a64',accent:'#83d5ff',bright:'#ffffff',select:'#b7e9ff',active:'#235677',button:'#1c354d',text:'#f6fbff',dim:'#afc8dc',style:'ice'},
     amber:{name:'M NIGHT',bg:'#0b0908',panel:'#211c1a',track:'#423630',accent:'#f2b56c',bright:'#fff0d7',select:'#ffbe75',active:'#543925',button:'#302822',text:'#f8efe5',dim:'#c9b9a9',style:'night'},
     redline:{name:'REDLINE',bg:'#0e080b',panel:'#241318',track:'#4c2933',accent:'#ff5469',bright:'#ffe2e6',select:'#ff314b',active:'#652735',button:'#311b22',text:'#fff2f4',dim:'#cfadb4',style:'race'},

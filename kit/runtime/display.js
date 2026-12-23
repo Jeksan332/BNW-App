@@ -123,9 +123,14 @@ class Display {
             // the controller is on this screen's buttons, so no popup covers it: if the HMI never said
             // "focus back" after a popup (seen after an update + HMI restart: only the bar showed until
             // Settings and back), take this as the screen having focus again
-            const inFront = () => { if (this.ui._setFocus) this.ui._setFocus(this.screen.name, true); };
+            const inFront = () => {
+                // A late native action while a system dialog is in front must not restore focus and edit audio.
+                const guarded=(this.screen.requireFocusForButtons||[]).includes(b[0]);
+                if(guarded&&(!this.ui.isVisible(this.screen.name)||!this.ui.hasFocus(this.screen.name)))return false;
+                if(this.ui._setFocus)this.ui._setFocus(this.screen.name,true);return true;
+            };
             c.on('action', () => {
-                inFront();
+                if (!inFront()) return;
                 this._syncVisible();            // a tap on the bar went to the HMI: the renderer hid us
                 this.pressed = b[0]; this.pressedT = Date.now(); this._repaint();
                 setTimeout(() => this._repaint(), 320);              // end of the press flash
