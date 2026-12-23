@@ -3,13 +3,18 @@
 import argparse, gzip, hashlib, io, json, pathlib, shutil, tarfile, tempfile, uuid
 from native_controls import build_native, BUTTONS
 ROOT=pathlib.Path(__file__).resolve().parent.parent
-HERE=ROOT/'safe-package'; APP=ROOT/'apps/getproger_eq_config'; BASE_ID='getproger_eq_config'; ID=BASE_ID; VERSION='0.0.25'
+HERE=ROOT/'safe-package'; APP=ROOT/'apps/getproger_eq_config'; BASE_ID='getproger_eq_config'; ID=BASE_ID; VERSION='0.0.26'
 IFACE='org.genivi.am.commandinterface.CommandControl'
 METHODS=['getListMainSinks','getListMainSinkSoundProperties','setMainSinkSoundProperty']
 EVENTS=['volumeChanged','mainSinkSoundPropertyChanged']
 RUNTIME='canvas credits display entry-lifecycle fonts gauges hmi-text i18n mgu record renderd sheet text-layout themes'.split()
 APP_MODULES='appearance audio controls extra-presets gong hu-audio m-style main model native-fallback observed-controls preset-data presets profile-model profile-store storage tabs view volume'.split()
-MANIFEST={'proxies':{IFACE:{'instances':['1'],'methods':METHODS,'broadcasts':EVENTS}},'services':{}}
+# SDK lifecycle/HMI declarations, not vehicle feature access. Both ID7 and
+# ID8 use the app's own native entry point, resource bundles and AppStatus.
+# The Store can filter unavailable interfaces on older ID7 as documented.
+PLATFORM=json.loads((HERE/'platform-manifest.json').read_text())
+MANIFEST={'proxies':{**PLATFORM['proxies'],IFACE:{'instances':['1'],'methods':METHODS,'broadcasts':EVENTS}},
+          'services':PLATFORM['services']}
 ACL={'masterAccessTable':[],'masterRegistrationTable':[]}
 
 def put(p,obj): p.parent.mkdir(parents=True,exist_ok=True);p.write_text(json.dumps(obj,ensure_ascii=False,indent=2)+'\n')

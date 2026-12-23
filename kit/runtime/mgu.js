@@ -586,10 +586,8 @@ async function runInner(impl) {
     let begun=false,stopped=false,pendingUi=null,live=null,installed=false,receivedTap=false,activeFlight=null;
     const isId8=()=>{try{return !!(app.rhmiApplication&&app.rhmiApplication.getByName('KIT_HMI_ID8'));}catch(_){return false;}};
     const foregroundReasons=['ENTRY_POINT','BOOKMARK','LUM','TRIGGER_HMI','SPEECH_COMMAND','START_WIDGET'];
-    const reportedForeground=()=>{try{const v=typeof app.getVisibilityData==='function'&&app.getVisibilityData();return foregroundReasons.includes(String(v&&v.reason||app.startReason||''));}catch(_){return false;}};
     const active=()=>{if(stopped||typeof app.registerActive!=='function')return Promise.resolve();
-        // On iDrive 8 a background launch need not be made foreground; an actual own-tile tap can register later.
-        if(isId8()&&!receivedTap&&!reportedForeground())return Promise.resolve();
+        // ACTIVE is process lifecycle, not foreground/HMI visibility. MainApp expects it on both generations.
         if(activeFlight)return activeFlight;
         activeFlight=Promise.resolve().then(()=>app.registerActive()).then(()=>log.info('registered active'),e=>log.warn('registerActive: '+e)).then(()=>{activeFlight=null;});
         return activeFlight;};
@@ -625,7 +623,8 @@ async function runInner(impl) {
         if(stopped)return null;begun=true;active();
         if(!receivedTap){try{
             const v=typeof app.getVisibilityData==='function'&&app.getVisibilityData();
-            const r=String(v&&v.reason||app.startReason||'');
+            const reason=(v&&v.reason)||app.startReason;
+            const r=String(reason&&typeof reason==='object'?(reason.name||''):(reason||''));
             const uuid=typeof app.getLastExecutedEntryPointUuid==='function'&&app.getLastExecutedEntryPointUuid();
             // Never reopen an old tile on a background/CONFIG startup.
             if(foregroundReasons.indexOf(r)>=0&&entries.has(uuid))entries.ask(uuid);
@@ -772,19 +771,7 @@ async function runInner(impl) {
 
     // Map is independent of initialized(): a slow or missing answer cannot block the tile listener.
     const mainState=ui.comp(mainName);
-    let nativeEntry=null, ownInitDone=false;
-    const mapOwn=async uuid=>{
-        // Some ID8 SDKs give the app its own managed tile object. Initialize that object only.
-        // Never set availability/policy, register other apps' entries, or invent an SDK object.
-        if(ui.id8 && typeof app.getEntryPoints==='function'){
-            if(!nativeEntry){
-                const eps=app.getEntryPoints();
-                if(Array.isArray(eps))nativeEntry=eps.find(ep=>{try{return ep&&typeof ep.getDescription==='function'&&ep.getDescription().uuid===uuid;}catch(_){return false;}});
-            }
-            if(nativeEntry&&!ownInitDone&&typeof nativeEntry.init==='function'){await nativeEntry.init();ownInitDone=true;}
-        }
-        return ui.rhmi.mapEntryState(uuid,mainState);
-    };
+    const mapOwn=uuid=>ui.rhmi.mapEntryState(uuid,mainState);
     entries.attach({
         visible:()=>ui.isVisible(mainName),
         map:mapOwn,
