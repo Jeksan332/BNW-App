@@ -1,6 +1,6 @@
 # EQ DSP BMW M
 
-**BNW-App**　/　BMW MGU　/　iDrive 7 · 8　/　Исходники 0.0.22 (подготовительная версия)　/　[English](#english)
+**BNW-App**　/　BMW MGU　/　iDrive 7 · 8　/　Экспериментальная сборка 0.0.25 LAB　/　[English](#english)
 
 ![Эквалайзер с применённым пресетом](docs/screenshots/0.0.21/eq.png)
 
@@ -15,7 +15,8 @@
 - **Быстрый выбор.** Листайте пресеты кнопками **− / +** над графиком или выберите **Мягкий**, **Ровно**, **Ночной** снизу. До нажатия **Применить** график показывает текущие настройки.
 - **Сравнение.** Во вкладке **Пресеты** выберите название и посмотрите кривую до применения. Выбор сохраняется при переходе между вкладками.
 - **Сцена.** Перетащите точку для настройки баланса и фейдера. Доступность зависит от аудиосистемы.
-- **Main Sync.** Слева отображается уровень активной группы MGU при доступном диапазоне. Полоса работает только на чтение. Используйте штатную ручку для регулировки.
+- **Main Sync.** В публичной LAB-сборке слева показывается доступное штатное значение MainSink, не процент громкости. Регулировка остаётся за штатной ручкой.
+- **Штатные кнопки без дополнительного рендера.** На странице эквалайзера выберите полосу и нажмите **−1 / +1**. Например, три быстрых нажатия «+1» меняют цель с 0 на +3. Надпись «0 → +3» означает, что запрошенный уровень ещё не подтверждён аудиосистемой; после подтверждения останется «+3».
 
 ### Галерея · Gallery
 
@@ -23,14 +24,15 @@
 
 ## Статус публичной версии
 
-Это подготовительные исходники 0.0.22, не установочный релиз. Публичная установка через MGU Store пока не доступна. Для неё требуется отдельно проверенный сборщик с ограниченными разрешениями. Приватный BMW SDK, расширенные системные разрешения и вспомогательные диагностические инструменты не распространяются. Не устанавливайте эту копию на автомобиль как готовый пакет.
+[0.0.25 LAB в GitHub Releases](https://github.com/Jeksan332/BNW-App/releases/tag/v0.0.25-lab) предназначена для стенда. Это **не стабильный релиз и не подтверждение совместимости с вашим автомобилем**. Идентификатор LAB отличается от основного приложения, но тот же, что в 0.0.24 LAB. Пакет не включает приватный BMW SDK.
+
 
 ## Совместимость
 
 | Система | Что проверено |
 | --- | --- |
-| iDrive 8 | Владелец подтвердил запуск 0.0.13 на своей машине. Для 0.0.21 проверен симулятор 2880 × 960. |
-| iDrive 7 | Для 0.0.21 проверен симулятор 1920 × 720. |
+| iDrive 8 | 0.0.25 LAB: программная модель RHMI, 2880 × 960; физическое ГУ для этой версии не проверено. |
+| iDrive 7 | 0.0.25 LAB: программная модель RHMI, 1920 × 720; физическое ГУ для этой версии не проверено. |
 
 **Ограничения.** На тестовой G28 со Stereo и внешним LQ Audio значение 100 Гц совпало со штатным меню, но слышимого эффекта не было. Доступность объёмного звука зависит от оборудования. Частоты полос и Q фиксированы. Приложение не меняет кодировки. Проверяйте настройки на стоянке.
 
@@ -38,9 +40,9 @@
 
 EQ DSP BMW M controls seven fixed factory bands, bass and treble. Drag a point to adjust gain in factory steps. Browse presets above the graph or use the three shortcuts below it or open **Presets** to inspect a curve. Press **Apply** to commit the selection. **Flat** resets the EQ.
 
-This source-only preparation is not an installable Store release. A separate validated low-privilege build is required before distribution. The proprietary BMW SDK and diagnostic tooling are not included.
+The 0.0.25 LAB pre-release contains a restricted audio-only package. Rapid presses on the native controls are combined into a per-band target; the displayed arrow distinguishes the requested target from the confirmed level. No proprietary BMW SDK or diagnostic tooling is included.
 
-Version 0.0.21 was checked in ID7 and ID8 simulators only. Screenshots use simulated data. AudioManager readback confirms stored settings. Audible results and surround support depend on the vehicle and amplifier.
+0.0.25 LAB was checked with ID7 and ID8 host-model tests only, not with a genuine BMW HMI or physical head unit. Screenshots use simulated data. AudioManager readback confirms stored settings. Audible results and surround support depend on the vehicle and amplifier.
 
 ## Как проверяется канал звука
 
@@ -55,10 +57,10 @@ Version 0.0.21 was checked in ID7 and ID8 simulators only. Screenshots use simul
 ## Тесты исходного кода
 
 ```text
-node --test --test-concurrency=1 test/*.test.js
+node --test --test-concurrency=1 test/*.test.js safe-package/audio-access.test.js
 ```
 
-В отдельной папке [safe-package](safe-package/README.md) находится новый минимальный сборщик-кандидат 0.0.23. Он не использует прежний универсальный сборщик. Кандидат прошёл офлайн-проверку, но ещё не подтверждён запуск на физическом ГУ; публичная установка не объявлена.
+[safe-package](safe-package/README.md) содержит инструкции по воспроизводимой сборке LAB и проверке извлечённого пакета.
 
 ## Происхождение и лицензии
 
