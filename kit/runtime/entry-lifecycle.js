@@ -17,15 +17,25 @@ function readyModel(r,name,gfx){try{return !!(r&&typeof r.getByName==='function'
 class Entries {
  constructor(ids,log,limits){this.ids=ids;this.log=log;this.api=null;this.enabled=false;this.stopped=false;
   this.req=null;this.mapped=false;this.mapping=null;this.opening=null;this.worker=null;this.seq=0;
-  this.ms=Object.assign({map:900,resources:350,open:1100,window:7500,delays:RETRY_MS},limits||{});}
+  this.ms=Object.assign({map:900,resources:350,open:1100,window:7500,coldWindow:25000,delays:RETRY_MS},limits||{});}
  attach(api){this.api=api;this.mapOnce();}
- enable(){this.enabled=true;this.kick();}
+ enable(){
+  if(!this.enabled){
+   this.enabled=true;
+   // A button press can start the process long before an SDK is ready for an
+   // open. Never spend the entire interactive retry budget on cold startup.
+   // Preserve the absolute cold cap and never revive an expired/cancelled tap.
+   const job=this.req;
+   if(job&&job.cold){job.expires=Math.min(job.expires,Date.now()+this.ms.window);job.cold=false;}
+  }
+  this.kick();
+ }
  has(id){return typeof id==='string'&&this.ids.indexOf(id)>=0;}
  ask(id){if(this.stopped||!this.has(id))return false;
   if(this.api&&this.api.visible())return true;
   if(this.opening&&this.req&&this.valid(this.req))return true;
   if(this.req&&this.req.waitedMap&&this.mapping&&this.valid(this.req))return true;
-  if(!this.req||this.req.id!==id||Date.now()>this.req.expires){this.req={id,token:++this.seq,expires:Date.now()+this.ms.window};}
+  if(!this.req||this.req.id!==id||Date.now()>this.req.expires){this.req={id,token:++this.seq,cold:!this.enabled,expires:Date.now()+(this.enabled?this.ms.window:this.ms.coldWindow)};}
   this.kick();return true;}
  cancel(){this.req=null;++this.seq;}
  stop(){this.stopped=true;this.cancel();}

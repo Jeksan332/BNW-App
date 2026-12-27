@@ -20,8 +20,10 @@
  */
 const fs = require('fs');
 const path = require('path');
+const boot=require('./startup-trace');boot.mark('JS_ENTERED');
 let OnlineApp,logging;
 try {const sdk=require('oap-sdk');OnlineApp=sdk.OnlineApp;logging=sdk.logging;}catch(_){/* host SDK missing: handled below without a private replacement */}
+boot.mark(typeof OnlineApp==='function'?'SDK_LOADED':'SDK_UNAVAILABLE');
 const themes = require('./themes');
 const { Display } = require('./display');
 const { HmiText } = require('./hmi-text');
@@ -57,26 +59,10 @@ function fileLog(level, msg) {
         fs.appendFileSync(LOG_FILE, new Date().toISOString() + ' ' + level + ' ' + msg + '\n');
     } catch (e) { /* data dir not writable (host preview) */ }
 }
-// The SDK can swallow the first RHMI resource error and fail later with a misleading
-// null entry-point factory. Preserve the original warnings/errors in the app log.
-['warn', 'error'].forEach((level) => {
-    const original = sdkLog[level];
-    sdkLog[level] = (...args) => {
-        const message = args.map((x) => x && x.stack || String(x)).join(' ');
-        if (message.indexOf(SPEC.id + ': ') !== 0) fileLog('SDK_' + level.toUpperCase(), message);
-        return original.apply(sdkLog, args);
-    };
-});
-// ...and the SDK's info lines that say why it did not create the app's screens (a CONFIG_STATE start, a
-// resource error, or a newer SDK's "conditionalLoading rhmiLoadingEnabled skipping loading": issue #39)
-{
-    const original = sdkLog.info;
-    sdkLog.info = (...args) => {
-        const message = args.map((x) => x && x.stack || String(x)).join(' ');
-        if (/conditionalLoading|_createRhmiApplication/.test(message) && message.indexOf(SPEC.id + ': ') !== 0) fileLog('SDK_INFO', message);
-        return original.apply(sdkLog, args);
-    };
-}
+// Do not modify the SDK's shared logger object. Some SDK adapters expose
+// read-only methods. Assigning to them in strict mode aborts module loading
+// before OnlineApp is even constructed. Own diagnostics still go to DLT and
+// the private app log; other SDK messages remain with the stock logger.
 const log = {};
 ['error', 'warn', 'info', 'debug'].forEach((lvl) => {
     log[lvl] = (...a) => {
@@ -554,13 +540,16 @@ async function run(impl) {
     try { return await runInner(impl); } catch (e) {
         // log only: no process.exit here. On the car an unexpected exit makes CorruptAppsHandler
         // wipe the app's data, and a second one uninstalls a custom app.
+        boot.mark('START_FAILED');
         fileLog('FATAL', 'start failed: ' + (e && e.stack || e));
         throw e;
     }
 }
 async function runInner(impl) {
     if(typeof OnlineApp!=='function'){log.error('host oap-sdk missing or unsupported; not starting, no substitute SDK');return null;}
+    boot.mark('SDK_CONSTRUCTING');
     const app = new OnlineApp();
+    boot.mark('SDK_CONSTRUCTED');
     log.info('starting ' + SPEC.id + ' ' + SPEC.version);
     // interfaces this unit lacks, which the installer left out (app.json "_optional")
     try {
@@ -583,20 +572,28 @@ async function runInner(impl) {
         }catch(_){}
     }
     const entries=new Life.Entries(entryUuids,log);
-    let begun=false,stopped=false,pendingUi=null,live=null,installed=false,receivedTap=false,activeFlight=null;
+    let begun=false,stopped=false,pendingUi=null,live=null,installed=false,receivedTap=false;
+    let activeFlight=null,activeOK=false,activeTerminal=null,ackReady=null;
     const isId8=()=>{try{return !!(app.rhmiApplication&&app.rhmiApplication.getByName('KIT_HMI_ID8'));}catch(_){return false;}};
     const foregroundReasons=['ENTRY_POINT','BOOKMARK','LUM','TRIGGER_HMI','SPEECH_COMMAND','START_WIDGET'];
-    const active=()=>{if(stopped||typeof app.registerActive!=='function')return Promise.resolve();
-        // ACTIVE is process lifecycle, not foreground/HMI visibility. MainApp expects it on both generations.
+    const active=()=>{
+        if(stopped||typeof app.registerActive!=='function')return Promise.resolve({kind:'permanent'});
+        if(activeTerminal)return Promise.resolve(activeTerminal);
+        if(activeOK)return Promise.resolve({ok:true});
         if(activeFlight)return activeFlight;
-        activeFlight=Promise.resolve().then(()=>app.registerActive()).then(()=>log.info('registered active'),e=>log.warn('registerActive: '+e)).then(()=>{activeFlight=null;});
-        return activeFlight;};
-    app.on('appStatusProxyReady',active);
-    app.on('shutdown',()=>{stopped=true;entries.stop();log.info('shutdown requested by MainApp');setTimeout(()=>process.exit(0),200);});
+        const op=Promise.resolve().then(()=>app.registerActive()).then(()=>{
+            activeOK=true;log.info('registered active');return {ok:true};
+        },e=>{const r={kind:Life.kind(e)};log.warn('registerActive: '+r.kind);
+            if(r.kind==='denied'||r.kind==='permanent')activeTerminal=r;return r;});
+        activeFlight=op;op.then(()=>{if(activeFlight===op)activeFlight=null;});
+        return op;
+    };
+    app.on('appStatusProxyReady',()=>{activeOK=false;active();if(ackReady)ackReady();});
+    app.on('shutdown',()=>{boot.mark('SHUTDOWN');stopped=true;entries.stop();log.info('shutdown requested by MainApp');setTimeout(()=>process.exit(0),200);});
     const widget=new Widget(SPEC.startWidget);
     if(SPEC.startWidget){patchStartWidgetEvents(app);app.on('startWidgetInitialized',rh=>{widget.attach(rh);});}
     // Subscribe before SDK start: a foreground tap can arrive before start() settles or before RHMI exists.
-    const ask=uuid=>{if(stopped||!entries.has(uuid))return;const first=!receivedTap;receivedTap=true;entries.ask(uuid);if(begun){if(first&&isId8())active();ensureUi();}};
+    const ask=uuid=>{if(stopped||!entries.has(uuid))return;const first=!receivedTap;receivedTap=true;entries.ask(uuid);if(begun){if(first&&isId8())active();if(ackReady)ackReady();else ensureUi();}};
     app.on('entryPointExecute',(uuid,reason,name)=>{log.info('entry point '+String(name||'')+' ('+String(reason||'')+')');ask(uuid);});
     widget.onTap(()=>ask(entryUuids[0]));
     function ensureUi(){
@@ -613,13 +610,14 @@ async function runInner(impl) {
             if(!Life.readyModel(app.rhmiApplication,mainName,gfx)){
                 log.warn('RHMI/MAIN unavailable after 5.2 s; idle. A new valid tile tap rechecks.');return null;
             }
-            installed=true;
+            boot.mark('NATIVE_MODEL_READY');installed=true;
             const c=await initializeScreen();if(!stopped)live=c;return c;
         })().catch(e=>{log.error('RHMI setup: '+String(e&&e.message||e));return null;})
             .then(v=>{pendingUi=null;return v;});
         return pendingUi;
     }
-    const startSdk=Promise.resolve().then(()=>app.start()).then(()=>{
+    const startSdk=Promise.resolve().then(()=>{boot.mark('SDK_START_REQUESTED');return app.start();}).then(()=>{
+        boot.mark('SDK_START_SETTLED');
         if(stopped)return null;begun=true;active();
         if(!receivedTap){try{
             const v=typeof app.getVisibilityData==='function'&&app.getVisibilityData();
@@ -777,7 +775,7 @@ async function runInner(impl) {
         map:mapOwn,
         open:uuid=>ui.rhmi.openEntryState(uuid),
         resources:()=>mainState&&typeof mainState.updateResources==='function'?mainState.updateResources():null,
-        accept:()=>ui._setVisible(mainName,true)
+        accept:()=>{boot.mark('OPEN_ACCEPTED');ui._setVisible(mainName,true);}
     });
     let mainWasVisible=false;
     ui.onVisible((n,yes)=>{if(n!==mainName)return;if(mainWasVisible&&!yes)entries.cancel();mainWasVisible=!!yes;});
@@ -804,12 +802,39 @@ async function runInner(impl) {
     if (impl && impl.start) await step('app start', Promise.resolve().then(() => impl.start(ctx)), 5000);
     if(stopped)return null;
     if(typeof app.initialized!=='function'){log.error('SDK cannot acknowledge initialized; app kept idle');return null;}
-    const report=Promise.resolve().then(()=>app.initialized()).then(()=>{
-        if(stopped)return;log.info('initialized (start reason '+app.startReason+')');entries.enable();
-    });
-    const ready=await Life.within(report,1400);
+    // The SDK has separate ACTIVE and initialized acknowledgements. In 0.0.26
+    // they raced: one temporary rejection left installed=true and disabled
+    // entry processing for the rest of the process. Do not initialize twice
+    // concurrently or rebind controls on a late acknowledgement/repeated tap.
+    let acked=false,terminal=false,flight=null;
+    ackReady=()=>{
+        if(acked||terminal||stopped)return Promise.resolve(acked);
+        if(flight)return flight;
+        const execute=async()=>{
+            const gaps=[200,600];
+            for(let attempt=0;!stopped&&attempt<=gaps.length;attempt++){
+                let result=await active();
+                if(stopped)return false;
+                if(result.ok){
+                    try{await app.initialized();}catch(e){result={kind:Life.kind(e)};}
+                }
+                if(stopped)return false;
+                if(result.ok){
+                    acked=true;boot.mark('INITIALIZED');log.info('initialized (start reason '+app.startReason+')');entries.enable();return true;
+                }
+                if(result.kind!=='transient'){terminal=true;boot.mark(result.kind==='denied'?'ACK_DENIED':'ACK_UNKNOWN');log.error('SDK acknowledgement: '+result.kind+'; no retries');return false;}
+                if(attempt<gaps.length)await Life.sleep(gaps[attempt]);
+            }
+            if(!stopped)log.warn('SDK not ready; next deliberate tile tap may retry');
+            return false;
+        };
+        const op=execute();flight=op;
+        op.then(()=>{if(flight===op)flight=null;},()=>{if(flight===op)flight=null;});
+        return op;
+    };
+    const ready=await Life.within(ackReady(),1400);
     if(ready.error){log.error('SDK initialization acknowledgement rejected');return null;}
-    if(ready.timeout)log.warn('SDK initialization acknowledgement pending; no duplicate or premature open');
+    if(ready.timeout)log.warn('SDK acknowledgement pending; waiting for the same operation');
     process.on('unhandledRejection',(e)=>log.error('unhandled',e));
     return ctx;
     }

@@ -3,11 +3,11 @@
 import argparse, gzip, hashlib, io, json, pathlib, shutil, tarfile, tempfile, uuid
 from native_controls import build_native, BUTTONS
 ROOT=pathlib.Path(__file__).resolve().parent.parent
-HERE=ROOT/'safe-package'; APP=ROOT/'apps/getproger_eq_config'; BASE_ID='getproger_eq_config'; ID=BASE_ID; VERSION='0.0.26'
+HERE=ROOT/'safe-package'; APP=ROOT/'apps/getproger_eq_config'; BASE_ID='getproger_eq_config'; ID=BASE_ID; VERSION='0.0.27'
 IFACE='org.genivi.am.commandinterface.CommandControl'
 METHODS=['getListMainSinks','getListMainSinkSoundProperties','setMainSinkSoundProperty']
 EVENTS=['volumeChanged','mainSinkSoundPropertyChanged']
-RUNTIME='canvas credits display entry-lifecycle fonts gauges hmi-text i18n mgu record renderd sheet text-layout themes'.split()
+RUNTIME='canvas credits display entry-lifecycle startup-trace fonts gauges hmi-text i18n mgu record renderd sheet text-layout themes'.split()
 APP_MODULES='appearance audio controls extra-presets gong hu-audio m-style main model native-fallback observed-controls preset-data presets profile-model profile-store storage tabs view volume'.split()
 # SDK lifecycle/HMI declarations, not vehicle feature access. Both ID7 and
 # ID8 use the app's own native entry point, resource bundles and AppStatus.

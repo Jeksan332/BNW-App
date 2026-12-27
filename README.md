@@ -1,6 +1,6 @@
 # EQ DSP BMW M
 
-**BNW-App**　/　BMW MGU　/　iDrive 7 · 8　/　Экспериментальная сборка 0.0.26 LAB　/　[English](#english)
+**BNW-App**　/　BMW MGU　/　iDrive 7 · 8　/　Экспериментальная сборка 0.0.27 LAB　/　[English](#english)
 
 ![Эквалайзер с применённым пресетом](docs/screenshots/0.0.21/eq.png)
 
@@ -24,15 +24,14 @@
 
 ## Статус публичной версии
 
-[0.0.26 LAB в GitHub Releases](https://github.com/Jeksan332/BNW-App/releases/tag/v0.0.26-lab) предназначена для стенда. Это **не стабильный релиз и не подтверждение совместимости с вашим автомобилем**. Исправлены два дефекта запуска: декларации HMI/SDK и регистрация ACTIVE при запуске ID8. Серая иконка на физической ID8 в предыдущей версии пока не подтверждена исправленной. Идентификатор LAB и интерфейс сохранены. Пакет не включает приватный BMW SDK.
-
+[0.0.27 LAB в GitHub Releases](https://github.com/Jeksan332/BNW-App/releases/tag/v0.0.27-lab) — экспериментальная сборка для проверки на стоянке. Исправлены четыре воспроизводимых дефекта жизненного цикла: потеря первого нажатия при долгом старте, гонка ACTIVE/initialized, отсутствие повторной попытки после временного NOT_READY и ошибка неизменяемого SDK-логгера. Пройдены 20/20 сценариев готового пакета ID7/ID8 и 36/36 модульных тестов. Выпуск в обычном формате GitHub обеспечивает видимость в MGU Store, но **не означает, что нативный запуск на реальном ГУ подтверждён**. Прежняя [0.0.26 LAB](https://github.com/Jeksan332/BNW-App/releases/tag/v0.0.26-lab) оставлена для возврата, если 0.0.27 не откроется.
 
 ## Совместимость
 
 | Система | Что проверено |
 | --- | --- |
-| iDrive 8 | 0.0.26 LAB: программная модель RHMI, 2880 × 960; физическое ГУ для этой версии не проверено. |
-| iDrive 7 | 0.0.26 LAB: программная модель RHMI, 1920 × 720; физическое ГУ для этой версии не проверено. |
+| iDrive 8 | 0.0.27 LAB: программная модель RHMI, 2880 × 960; физическое ГУ для этой версии не проверено. |
+| iDrive 7 | 0.0.27 LAB: программная модель RHMI, 1920 × 720; физическое ГУ для этой версии не проверено. |
 
 **Ограничения.** На тестовой G28 со Stereo и внешним LQ Audio значение 100 Гц совпало со штатным меню, но слышимого эффекта не было. Доступность объёмного звука зависит от оборудования. Частоты полос и Q фиксированы. Приложение не меняет кодировки. Проверяйте настройки на стоянке.
 
@@ -40,9 +39,9 @@
 
 EQ DSP BMW M controls seven fixed factory bands, bass and treble. Drag a point to adjust gain in factory steps. Browse presets above the graph or use the three shortcuts below it or open **Presets** to inspect a curve. Press **Apply** to commit the selection. **Flat** resets the EQ.
 
-The 0.0.26 LAB pre-release contains a restricted audio package with documented app-specific HMI startup interfaces. The previous grey-tile report on a physical ID8 has not yet been verified fixed. Rapid presses on the native controls are combined into a per-band target; the displayed arrow distinguishes the requested target from the confirmed level. No proprietary BMW SDK or diagnostic tooling is included.
+The 0.0.27 LAB release fixes four startup defects reproduced in isolation. It remains experimental, despite the ordinary GitHub release label required for MGU Store discovery; the previous grey-tile report on a physical ID8 has not yet been verified fixed. Rapid presses on the native controls are combined into a per-band target; the displayed arrow distinguishes the requested target from the confirmed level. No proprietary BMW SDK or diagnostic tooling is included.
 
-0.0.26 LAB was checked with ID7 and ID8 host-model tests only, not with a genuine BMW HMI or physical head unit. Screenshots use simulated data. AudioManager readback confirms stored settings. Audible results and surround support depend on the vehicle and amplifier.
+0.0.27 LAB was checked with ID7 and ID8 host-model tests only, not with a genuine BMW HMI or physical head unit. Screenshots use simulated data. AudioManager readback confirms stored settings. Audible results and surround support depend on the vehicle and amplifier.
 
 ## Как проверяется канал звука
 
