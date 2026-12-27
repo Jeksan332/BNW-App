@@ -4,7 +4,7 @@
 // exceptions/identifiers, or remote logging. First observation of each stage only.
 const fs=require('fs'), path=require('path');
 const STAGES=('JS_ENTERED SDK_LOADED SDK_UNAVAILABLE SDK_CONSTRUCTING SDK_CONSTRUCTED '+
-    'SDK_START_REQUESTED SDK_START_SETTLED NATIVE_MODEL_READY INITIALIZED OPEN_ACCEPTED '+
+    'SDK_START_REQUESTED SDK_START_SETTLED NATIVE_MODEL_READY TILE_INITIALIZED TILE_MAPPED TILE_READY INITIALIZED OPEN_ACCEPTED '+
     'START_FAILED ACK_DENIED ACK_UNKNOWN SHUTDOWN').split(' ');
 const markers=[], seen=Object.create(null), t0=Date.now();
 const data=path.resolve(__dirname,'..','..','..','data');

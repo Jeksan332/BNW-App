@@ -572,6 +572,8 @@ async function runInner(impl) {
         }catch(_){}
     }
     const entries=new Life.Entries(entryUuids,log);
+    app.on('error',()=>{log.warn('SDK reported an error');});
+    app.on('changeVisibility',d=>{if(d&&d.visible===false)entries.cancel();});
     let begun=false,stopped=false,pendingUi=null,live=null,installed=false,receivedTap=false;
     let activeFlight=null,activeOK=false,activeTerminal=null,ackReady=null;
     const isId8=()=>{try{return !!(app.rhmiApplication&&app.rhmiApplication.getByName('KIT_HMI_ID8'));}catch(_){return false;}};
@@ -769,7 +771,32 @@ async function runInner(impl) {
 
     // Map is independent of initialized(): a slow or missing answer cannot block the tile listener.
     const mainState=ui.comp(mainName);
-    const mapOwn=uuid=>ui.rhmi.mapEntryState(uuid,mainState);
+    // Newer ID8 SDKs hand the app its entry object. Store initializes this
+    // object and maps before advertising readiness. Only the single assigned
+    // UUID from our own package is considered. Never synthesize an entry,
+    // modify another app or bypass a refusal from the stock SDK.
+    const explicitEntry=ui.id8&&typeof app.getEntryPoints==='function';
+    let entryObject=null,entryInitialized=false,entryMapped=false;
+    const mapOwn=async uuid=>{
+        if(!explicitEntry)return ui.rhmi.mapEntryState(uuid,mainState);
+        if(stopped||uuid!==entryUuids[0])throw Error('PERMISSION_DENIED: not our entry');
+        if(!entryObject){
+            const points=app.getEntryPoints();
+            const ours=Array.isArray(points)?points.filter(ep=>{
+                try{return ep&&typeof ep.getDescription==='function'&&ep.getDescription().uuid===uuid;}
+                catch(_){return false;}
+            }):[];
+            if(!ours.length)throw Error('NOT_READY: own entry not yet assigned');
+            if(ours.length!==1||typeof ours[0].init!=='function'||typeof ours[0].setAvailability!=='function')throw Error('Unsupported or ambiguous assigned entry');
+            entryObject=ours[0];
+        }
+        if(!entryInitialized){await entryObject.init();entryInitialized=true;boot.mark('TILE_INITIALIZED');}
+        if(stopped)throw Error('PERMISSION_DENIED: app stopping');
+        if(!entryMapped){await ui.rhmi.mapEntryState(uuid,mainState);entryMapped=true;boot.mark('TILE_MAPPED');}
+        if(stopped)throw Error('PERMISSION_DENIED: app stopping');
+        await entryObject.setAvailability('ENABLED');
+        boot.mark('TILE_READY');
+    };
     entries.attach({
         visible:()=>ui.isVisible(mainName),
         map:mapOwn,
@@ -813,7 +840,9 @@ async function runInner(impl) {
         const execute=async()=>{
             const gaps=[200,600];
             for(let attempt=0;!stopped&&attempt<=gaps.length;attempt++){
-                let result=await active();
+                let result=explicitEntry?await entries.mapOnce():{ok:true};
+                if(stopped)return false;
+                if(result.ok)result=await active();
                 if(stopped)return false;
                 if(result.ok){
                     try{await app.initialized();}catch(e){result={kind:Life.kind(e)};}
