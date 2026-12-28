@@ -1,0 +1,33 @@
+name: ID8 recovery (model only)
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  packaged-tile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Rebuild the recovery package from shareable golden inputs
+        run: |
+          python3 -B recovery/build.py recovery/golden-inputs out/getproger_eq_config@0.0.29.tgz
+      - name: Verify the startup block against previously reviewed history
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          set -eu
+          if test -n "${BASE:-}" && git cat-file -e "$BASE:recovery/gate.py" 2>/dev/null; then
+            git show "$BASE:recovery/gate.py" >/tmp/trusted-eq-gate.py
+            git show "$BASE:recovery/known-builds.json" >/tmp/trusted-eq-lock.json
+            python3 -I /tmp/trusted-eq-gate.py out/getproger_eq_config@0.0.29.tgz --trusted-lock /tmp/trusted-eq-lock.json --claim module
+          fi
+          python3 -B recovery/test-gate.py out/getproger_eq_config@0.0.29.tgz recovery/known-builds.json
+      - name: Open the shipped package via its declared entry, not by calling the view
+        run: |
+          python3 -B recovery/run-matrix.py out/getproger_eq_config@0.0.29.tgz --out out/model.json --parallel 3

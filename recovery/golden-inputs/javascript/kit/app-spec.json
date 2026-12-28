@@ -1,0 +1,106 @@
+{
+ "id": "getproger_eq_config",
+ "title": "EQ DSP BMW M",
+ "version": "0.0.13",
+ "screens": [
+  {
+   "name": "MAIN",
+   "kind": "canvas",
+   "title": "EQ DSP BMW M",
+   "buttons": [],
+   "contentAlign": "top"
+  }
+ ],
+ "settings": [
+  {
+   "key": "audioType",
+   "label": "Audio type",
+   "type": "choice",
+   "default": "harman",
+   "options": [
+    [
+     "stereo",
+     "Stereo"
+    ],
+    [
+     "harman",
+     "Harman Kardon"
+    ]
+   ]
+  },
+  {
+   "key": "layout",
+   "label": "Layout",
+   "type": "choice",
+   "default": "full",
+   "options": [
+    [
+     "standard",
+     "Standard"
+    ],
+    [
+     "full",
+     "Full screen"
+    ]
+   ]
+  },
+  {
+   "key": "renderer",
+   "label": "Renderer",
+   "type": "choice",
+   "default": "auto",
+   "options": [
+    [
+     "auto",
+     "Automatic"
+    ],
+    [
+     "software",
+     "Software"
+    ]
+   ]
+  },
+  {
+   "key": "language",
+   "label": "Language / \u042f\u0437\u044b\u043a",
+   "type": "choice",
+   "default": "ru",
+   "options": [
+    [
+     "ru",
+     "\u0420\u0443\u0441\u0441\u043a\u0438\u0439"
+    ],
+    [
+     "en",
+     "English"
+    ]
+   ]
+  },
+  {
+   "key": "skin",
+   "label": "Appearance / \u041e\u0444\u043e\u0440\u043c\u043b\u0435\u043d\u0438\u0435",
+   "type": "choice",
+   "default": "m",
+   "options": [
+    [
+     "m",
+     "M Neon"
+    ],
+    [
+     "ice",
+     "M Ice"
+    ],
+    [
+     "amber",
+     "M Night"
+    ]
+   ]
+  }
+ ],
+ "config": null,
+ "startWidget": null,
+ "stateIds": {
+  "MAIN": 1,
+  "SETTINGS": 6
+ }
+}
