@@ -1,6 +1,6 @@
 # EQ DSP BMW M
 
-**BNW-App**　/　BMW MGU　/　iDrive 7 / 8　/　0.0.34　/　[English](#english)
+**BNW-App**　/　BMW MGU　/　iDrive 7 / 8　/　0.0.35　/　[English](#english)
 
 ![Эквалайзер с применённым пресетом](docs/screenshots/0.0.21/eq.png)
 
@@ -21,6 +21,19 @@
 ### Галерея · Gallery
 
 Изображение интерфейса из симулятора 0.0.21 с тестовыми данными; публичная 0.0.22 исключает чтение кодировок.
+
+## 0.0.35 — исправления запуска
+
+После подтверждённого владельцем отказа 0.34 на ID8 изолировали три дефекта: SDK может послать событие готовности до появления RHMI, устаревший результат ACTIVE может отменить актуальный, а подготовка ресурсов и аудио может вывести открытие за 10-секундное окно. 0.35 ждёт готовность собственного RHMI, учитывает только актуальный ACTIVE, подтверждает и открывает собственную точку входа раньше подготовки интерфейса и DSP. Отказы, отмена и истечение окна сохранены. Добавлены краткие диагностические этапы EQCF/SDK_BOOT. Права, манифест, идентификаторы, аудиоблок и дизайн неизменны, кроме отображаемого номера версии. BMW SDK не публикуется.
+
+50/50 сценариев кандидата в A/B тесте, 120/120 сценариев предыдущей регрессии на двух штатных линкерах с синтетическим SDK и разметками ID7/ID8. Программные модели на Node 24, не аппаратный BMW MGU и не проверка BMW ABI. Физический запуск не подтверждён. Проверять только на стоянке; при отказе нужен журнал самого EQ.
+
+```sh
+python3 public-release/build34.py out34
+python3 public-release/build35.py --base out34 --out out35
+python3 public-release/test35.py --base out34/getproger_eq_config@0.0.34.tgz --candidate out35/assets/getproger_eq_config@0.0.35.tgz --output out35/model-results.json
+python3 public-release/test33.py out35/assets/getproger_eq_config@0.0.35.tgz --upstream /path/to/mgu-store-0.8.51 --upstream /path/to/mgu-store-0.8.57 --out out35/linked-results.json
+```
 
 ## 0.0.34 — стандартный жизненный цикл собственного OAP
 
@@ -67,7 +80,7 @@ python3 public-release/build31.py out
 python3 public-release/test31.py out/getproger_eq_config@0.0.31.tgz --upstream /path/to/mgu-store-0.8.51 --upstream /path/to/mgu-store-0.8.57 --out out/model-results.json
 ```
 
-## Статус публичной версии
+## История версии 0.0.30
 
 **0.0.30 — EQ DSP BMW M.** Один компонент в [каталоге MGU Store](https://github.com/Jeksan332/BNW-App/releases/tag/catalog) того же репозитория. Сохранены исходный ID, UUID и защищённый механизм запуска 0.0.29; изменены только номер версии, подпись и каталог. 12/12 сценариев пакета пройдены в модели; нативная работа на физическом BMW ID8 не подтверждена. Проверять на стоянке. Историческая LAB-установка имеет другой ID и не обновляется этой записью автоматически; штатно устанавливайте единственную новую запись из обновлённого каталога. Не удаляйте другие приложения. Воспроизводимая сборка: `python3 -B public-release/build.py out`; проверка `python3 -B recovery/run-matrix.py out/getproger_eq_config@0.0.30.tgz --out out/model.json`.
 

@@ -1,0 +1,223 @@
+--- mgu.js.0.0.34
++++ mgu.js.0.0.35
+@@ -529,6 +529,9 @@
+     }
+ }
+ async function runInner(impl) {
++    const startupAt=Date.now();
++    const phase=(name)=>{try{console.error('EQCF '+SPEC.version+' '+name);}catch(e){};log.info('EQ_START '+name);};
++    phase('CONSTRUCT');
+     const app = new OnlineApp();
+     log.info('starting ' + SPEC.id + ' ' + SPEC.version);
+     // interfaces this unit lacks, which the installer left out (app.json "_optional")
+@@ -557,8 +560,20 @@
+     });
+     app.on('shutdown', ()=>{entryStopped=true;pending=null;});
+     app.on('error', e=>log.warn('EQ_START SDK warning: '+String(e&&e.message||e||'unknown')));
+-    const active = () => Promise.resolve().then(() => app.registerActive())
+-        .then(() => {activeSeen=true;log.info('registered active');replay();}).catch((e) => {activeSeen=false;pending=null;log.warn('registerActive: ' + e);});
++    let activeAttempt=0, activeRequest=null;
++    const active = () => {
++        if(entryStopped||activeSeen)return activeRequest||Promise.resolve();
++        const attempt=++activeAttempt;
++        phase('ACTIVE_REQUEST');
++        activeRequest=Promise.resolve().then(()=>app.registerActive()).then(()=>{
++            if(attempt!==activeAttempt||entryStopped)return;
++            activeSeen=true;phase('ACTIVE_ACK');replay();
++        }).catch(e=>{
++            if(attempt!==activeAttempt||entryStopped){phase('ACTIVE_STALE_RESULT');return;}
++            activeSeen=false;pending=null;phase('ACTIVE_REFUSED');log.warn('registerActive: '+e);
++        });
++        return activeRequest;
++    };
+     app.on('appStatusProxyReady', active);
+     app.on('shutdown', () => { log.info('shutdown requested by MainApp'); setTimeout(() => process.exit(0), 200); });
+     // home-screen widget: MainApp hands it over (now or whenever one is placed)
+@@ -569,23 +584,44 @@
+     }
+     // Vitals (MIT): listen for SDK readiness BEFORE starting it. Some SDKs
+     // signal readiness via the event before the start Promise settles.
+-    let readyTimer;
+-    const ready = new Promise((resolve, reject) => {
+-        let settled=false;
+-        const finish=(reason, error)=>{
+-            if(settled)return;settled=true;clearTimeout(readyTimer);
+-            if(error)reject(error);else{log.info('EQ_START SDK ready: '+reason);resolve();}
++    const foregroundReasons=['ENTRY_POINT','BOOKMARK','LUM'];
++    const backgroundReasons=['CONFIG_STATE','AUTOSTART','BACKEND','JOYNR_WAKE_UP_ON_CALL','START_WIDGET_DATA_REQUEST'];
++    const reasons=()=>{
++        let vis;try{vis=app.getVisibilityData&&app.getVisibilityData();}catch(e){}
++        return [String(app.startReason||''),String(vis&&vis.reason||'')];
++    };
++    const foregroundRequested=()=>!!pending||reasons().some(r=>foregroundReasons.indexOf(r)>=0);
++    const explicitBackground=()=>!foregroundRequested()&&reasons().some(r=>backgroundReasons.indexOf(r)>=0);
++    let readyTimer,readyPoll;
++    const ready = new Promise((resolve,reject)=>{
++        let settled=false,notified=false,waitingLogged=false;
++        const finish=(reason,error)=>{
++            if(settled)return;settled=true;clearTimeout(readyTimer);clearInterval(readyPoll);
++            app.removeListener('initialized',onInitialized);
++            if(error)reject(error);else{phase('SDK_READY_'+reason);resolve();}
+         };
+-        app.once('initialized',()=>finish('event'));
+-        readyTimer=setTimeout(()=>finish('timeout',new Error('SDK readiness timeout')),15000);
+-        log.info('EQ_START calling SDK start');
++        const inspect=(source)=>{
++            if(settled||!notified)return;
++            if(entryStopped){finish('SHUTDOWN',new Error('SDK start cancelled'));return;}
++            if(app.rhmiApplication){finish(source+'_RHMI');return;}
++            if(explicitBackground()){finish(source+'_BACKGROUND');return;}
++            // A foreground readiness event may precede the actual RHMI. Do not
++            // acknowledge a screenless launch as complete or open a foreign UI.
++            if(!waitingLogged){waitingLogged=true;phase('WAIT_RHMI');}
++            if(!readyPoll)readyPoll=setInterval(()=>inspect('LATE'),50);
++        };
++        const onInitialized=()=>{notified=true;inspect('EVENT');};
++        app.on('initialized',onInitialized);
++        readyTimer=setTimeout(()=>finish('TIMEOUT',new Error('SDK/RHMI readiness timeout')),9500);
++        phase('START_REQUEST');
+         Promise.resolve().then(()=>app.start()).then(()=>{
+-            // Compatibility fallback for SDKs which resolve after making RHMI ready.
+-            if(app.rhmiApplication)finish('start promise with RHMI');
+-            else log.info('EQ_START start promise resolved without RHMI; waiting for event');
+-        }).catch(e=>finish('start rejection',e));
++            notified=true;inspect('PROMISE');
++        }).catch(e=>{
++            if(!settled)finish('REJECTION',e);
++            else {phase('LATE_START_REJECTION');log.warn('SDK start later rejected: '+e);}
++        });
+     });
+-    try{await ready;}catch(e){log.error('EQ_START '+e.message);return;}
++    try{await ready;}catch(e){phase('SDK_READY_REFUSED');log.error('EQ_START '+e.message);return;}
+     if(entryStopped)return;
+     startCompleted=true;
+     active();
+@@ -597,9 +633,10 @@
+             'turns it on - rebuild the app), a CONFIG_STATE start, or the HMI could not load the app\'s resources ' +
+             '(see the SDK_ lines above). Idle until MainApp stops it.');
+         // Acknowledge a successful SDK start with no screen (e.g. background).
+-        try{await app.initialized();log.info('EQ_START acknowledged without RHMI');}catch(e){log.warn('EQ_START no-RHMI ack: '+e);}
++        if(explicitBackground()&&!entryStopped){try{await app.initialized();phase('INIT_ACK_BACKGROUND');}catch(e){phase('INIT_REFUSED');log.warn('EQ_START no-RHMI ack: '+e);}}
+         return;
+     }
++    phase('RHMI_READY');
+     const ui = new Ui(app);
+     const settings = new Settings(SPEC.settings);
+     const display = new Display(ui, log, SPEC, settings, () => themes.theme(settings.get('theme')));
+@@ -755,18 +792,26 @@
+         if(ep&&typeof ep.init==='function')work=work.then(()=>bounded(()=>ep.init(),2500,'entry init'));
+         return work.then(()=>bounded(()=>ui.rhmi.mapEntryState(uuid,mainState),2500,'map own entry'))
+             .then(()=>ep&&typeof ep.setAvailability==='function'?bounded(()=>ep.setAvailability('ENABLED'),2500,'enable own entry'):null)
+-            .then(()=>{mapped[uuid]=true;log.info('EQ_START mapped/registered own entry');});
+-    };
+-    await Promise.all(entryUuids.map(uuid=>registerOwn(uuid).catch(e=>log.error('EQ_START registration failed: '+e))));
++            .then(()=>{mapped[uuid]=true;phase('ENTRY_REGISTERED');});
++    };
++    const refused=Object.create(null);
++    const rememberRegistrationFailure=(uuid,e)=>{
++        if(/DENIED|PERMISSION|FORBIDDEN|UNAUTHORIZED/i.test(String(e&&e.message||e)))refused[uuid]=true;
++        phase('ENTRY_REFUSED');log.error('EQ_START registration failed: '+e);
++    };
++    await Promise.all(entryUuids.map(uuid=>registerOwn(uuid).catch(e=>rememberRegistrationFailure(uuid,e))));
+     let opening = null;
+-    const openEntry = (uuid) => {
+-        if (entryStopped || !activeSeen || !initializedSeen || entryUuids.indexOf(uuid) === -1 || ui.isVisible(mainName)) return Promise.resolve();
++    const tapWindow=10000;
++    const openEntry = (uuid,requestedAt) => {
++        if (entryStopped || !activeSeen || !initializedSeen || refused[uuid] || entryUuids.indexOf(uuid) === -1 || ui.isVisible(mainName)) return Promise.resolve();
+         if (opening) return opening;   // MainApp can send the same tap twice
+         const generation=entryGeneration;
+-        const valid=()=>!entryStopped&&!coldTapCancelled&&generation===entryGeneration;
++        const liveSince=typeof requestedAt==='number'?requestedAt:Date.now();
++        const valid=()=>!entryStopped&&!coldTapCancelled&&activeSeen&&initializedSeen&&generation===entryGeneration&&Date.now()-liveSince<tapWindow;
+         const invokeOpen=(tries)=>{
+-            if(!valid())return Promise.reject(new Error('own open cancelled'));
+-            return bounded(()=>ui.rhmi.openEntryState(uuid),3500,'open own entry').catch(e=>{
++            if(!valid())return Promise.reject(new Error('own open cancelled or expired'));
++            phase('OPEN_REQUEST');
++            return bounded(()=>{if(!valid())throw new Error('own open cancelled or expired');return ui.rhmi.openEntryState(uuid);},3500,'open own entry').catch(e=>{
+                 if(tries>1&&valid()&&/INVALID_UUID|INVALID_COMPONENTID/.test(String(e&&e.message||e))) {
+                     log.info('EQ_START transient open refusal; retry own entry');
+                     return new Promise(resolve=>setTimeout(resolve,800)).then(()=>invokeOpen(tries-1));
+@@ -774,19 +819,26 @@
+                 throw e;
+             });
+         };
+-        const map = mapped[uuid] ? Promise.resolve() : registerOwn(uuid);
+-        opening = map
+-            .then(() => (mainState && mainState.updateResources ? bounded(()=>mainState.updateResources(),2500,'main resources').catch(() => {}) : null))
+-            .then(() => invokeOpen(3))
+-            .then(() => {if(valid())ui._setVisible(mainName, true);})
+-            .catch((e) => log.error('open entry state', e))
++        if(!valid())return Promise.resolve();
++        const map=mapped[uuid]?Promise.resolve():registerOwn(uuid).catch(e=>{rememberRegistrationFailure(uuid,e);throw e;});
++        const isCanvas=SPEC.screens&&SPEC.screens[0]&&SPEC.screens[0].kind==='canvas';
++        opening=map
++            // Canvas resources are sent with the first rendered frame. Never
++            // hold its entry-state request behind image/setting preparation.
++            .then(()=>!isCanvas&&mainState&&mainState.updateResources?bounded(()=>mainState.updateResources(),2500,'main resources').catch(()=>{}):null)
++            .then(()=>invokeOpen(3))
++            .then(()=>{if(valid()){phase('OPEN_OK');ui._setVisible(mainName,true);}})
++            .catch(e=>{phase('OPEN_REFUSED');log.error('open entry state',e);})
+             .then(() => { opening = null; });
+         return opening;
+     };
+     // a tap on the home-screen widget opens the app
+-    widget.onTap(() => { if (entryUuids[0]) openEntry(entryUuids[0]); });
+-    replay=()=>{if(!pending||!activeSeen||!initializedSeen||entryStopped)return;
+-        const tap=pending;pending=null;if(Date.now()-tap.at<20000)openEntry(tap.uuid);
++    widget.onTap(()=>{if(entryUuids[0])openEntry(entryUuids[0],Date.now());});
++    replay=()=>{
++        if(!pending||!activeSeen||!initializedSeen||entryStopped)return Promise.resolve();
++        const tap=pending;pending=null;
++        if(Date.now()-tap.at>=tapWindow){phase('TAP_EXPIRED');return Promise.resolve();}
++        return openEntry(tap.uuid,tap.at);
+     };
+ 
+     // never let a UI call that the HMI does not answer block the app start:
+@@ -798,6 +850,27 @@
+             new Promise((res) => { timer = setTimeout(() => { log.warn(what + ' still pending after ' + ms + ' ms, continuing'); res(); }, ms); }),
+         ]).catch((e) => log.error(what, e)).then(() => clearTimeout(timer));
+     };
++    // Restore only the manager's actual own entry intent. Its age begins at
++    // startup, not after the slow UI has finished.
++    const lastEntry=app.getLastExecutedEntryPointUuid&&app.getLastExecutedEntryPointUuid();
++    let vis;try{vis=app.getVisibilityData&&app.getVisibilityData();}catch(e){}
++    const reason=vis&&vis.reason&&vis.reason!=='UNKNOWN'?vis.reason:app.startReason;
++    if(lastEntry&&entryUuids.indexOf(lastEntry)>=0&&foregroundReasons.indexOf(String(reason))>=0&&
++        !entryStopped&&!coldTapCancelled&&!pending&&!ui.isVisible(mainName)&&!opening)pending={uuid:lastEntry,at:startupAt};
++    if(entryStopped)return;
++    try{phase('INIT_REQUEST');await bounded(()=>app.initialized(),4000,'initialized acknowledgement');}
++    catch(e){pending=null;phase('INIT_REFUSED');log.warn('EQ_START initialization not acknowledged: '+e);return;}
++    initializedSeen=true;phase('INIT_ACK');
++    // A current foreground tap may still await its latest ACTIVE acknowledgement.
++    // Wait only inside that tap's remaining window, never after cancellation.
++    if(pending&&!activeSeen&&!entryStopped&&activeRequest){
++        const left=tapWindow-(Date.now()-pending.at);
++        if(left>0)try{await bounded(()=>activeRequest,left,'active acknowledgement');}catch(e){phase('ACTIVE_TIMEOUT');}
++    }
++    await replay();
++    if(opening)await opening;
++    if(entryStopped)return;
++    phase('UI_PREPARATION');
+     // push every screen's rows to the HMI once (BMW apps do this via
+     // updateResources before opening a state); until then the HMI has no rows
+     // and lists render empty
+@@ -809,17 +882,6 @@
+         .map((st) => st.updateResources())), 4000);
+     await step('settings screen', wireSettings(ctx), 3000);
+     if (impl && impl.start) await step('app start', Promise.resolve().then(() => impl.start(ctx)), 5000);
+-    try { log.info('EQ_START acknowledging initialized'); await bounded(()=>app.initialized(),4000,'initialized acknowledgement'); } catch (e) {pending=null;log.warn('EQ_START initialization not acknowledged: '+e);return;} initializedSeen=true; replay();
+-    log.info('initialized (start reason ' + app.startReason + ')');
+-    // launched by a tile tap / bookmark: the execute event came before we
+-    // listened, so open the screen ourselves (M Laptimer does the same)
+-    const lastEntry = app.getLastExecutedEntryPointUuid && app.getLastExecutedEntryPointUuid();
+-    let vis;try{vis=app.getVisibilityData&&app.getVisibilityData();}catch(e){}
+-    const reason=vis&&vis.reason&&vis.reason!=='UNKNOWN'?vis.reason:app.startReason;
+-    if (lastEntry && entryUuids.indexOf(lastEntry) >= 0 && ['ENTRY_POINT', 'BOOKMARK', 'LUM'].indexOf(String(reason)) >= 0) {
+-        if (!entryStopped && !coldTapCancelled && !pending && !ui.isVisible(mainName) && !opening) pending={uuid:lastEntry,at:Date.now()};
+-        replay();
+-    }
+     process.on('unhandledRejection', (e) => log.error('unhandled', e));
+     return ctx;
+ }
