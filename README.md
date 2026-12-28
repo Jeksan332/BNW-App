@@ -1,6 +1,6 @@
 # EQ DSP BMW M
 
-**BNW-App**　/　BMW MGU　/　iDrive 7 / 8　/　0.0.33　/　[English](#english)
+**BNW-App**　/　BMW MGU　/　iDrive 7 / 8　/　0.0.34　/　[English](#english)
 
 ![Эквалайзер с применённым пресетом](docs/screenshots/0.0.21/eq.png)
 
@@ -21,6 +21,16 @@
 ### Галерея · Gallery
 
 Изображение интерфейса из симулятора 0.0.21 с тестовыми данными; публичная 0.0.22 исключает чтение кодировок.
+
+## 0.0.34 — стандартный жизненный цикл собственного OAP
+
+После аппаратного отказа 0.33 сравнили исходники и рабочие процессы нескольких приложений. [Аудит запуска](docs/STARTUP-AUDIT-2026-12-28.md): Vitals, Store и Maps on cluster имеют идентичный минимальный шаблон 4+1 штатных деклараций OAP, EQ имел 0+0. 0.34 добавляет только эти декларации собственного приложения (OAPController, AppStatus, AppStart, PrivateEntryPoint, HeartbeatMonitor), через штатный установщик и с высоким уровнем доверия. Никаких новых vehicle/SOME-IP интерфейсов, обходов или внешних привилегий; JS старта, аудио и RHMI сохранены, кроме метаданных номера версии. Штатный линкер сохраняет шаблон неизменным, нативная авторизация и запуск остаются непроверенными.
+
+```sh
+python3 public-release/build34.py out
+python3 public-release/test34.py out/getproger_eq_config@0.0.34.tgz --upstream /path/to/mgu-store-0.8.51 --upstream /path/to/mgu-store-0.8.57
+python3 public-release/test33.py out/getproger_eq_config@0.0.34.tgz --upstream /path/to/mgu-store-0.8.51 --upstream /path/to/mgu-store-0.8.57 --out out/model-results.json
+```
 
 ## 0.0.33 — запуск по схеме Vitals
 
