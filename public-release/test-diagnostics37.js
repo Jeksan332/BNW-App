@@ -1,0 +1,10 @@
+'use strict';const A=require('assert'),d=require('./diagnostics37');
+let calls=[],out=[],done;const r=d.makeReporter({identity:123,access:p=>{if(p!=='/usr/bin/logger')throw Error('missing');},run:(p,a,o,cb)=>{calls.push({p,a,o});done=cb;},output:l=>out.push(l)});
+r('SDK_BOOT_START');r('SDK_BOOT_FAILED',{name:'Error',code:'EACCES',message:'PRIVATE TOKEN abc',stack:'Error: PRIVATE TOKEN abc\n at /var/opt/secret/javascript/app.js:17:8'});
+A.equal(calls.length,1);A.equal(out.length,2);A.equal(calls[0].p,'/usr/bin/logger');A.deepEqual(calls[0].a.slice(0,3),['-t','EQCF','--']);A.equal(calls[0].o.timeout,300);A(!out.join(' ').includes('PRIVATE'));A(!out.join(' ').includes('/var/opt'));A(out[1].includes('error=Error code=EACCES at=app.js:17:8'));done(null);A.equal(calls.length,2);done(null);
+r('INVALID PHASE');A.equal(out.length,2);
+for(let i=0;i<100;i++)r('WAIT_RHMI');A.equal(out.length,32);A.equal(calls.length,3);done(Error('denied'));A.equal(calls.length,3);
+let fallback=0;let x=d.makeReporter({identity:1,access:p=>{throw Error('missing');},run:()=>{throw Error('must not launch');},output:()=>fallback++});x('SDK_BOOT_START');x('RHMI_READY');A.equal(fallback,2);
+let y=d.makeReporter({identity:2,access:()=>{},run:()=>{throw Error('spawn denied');},output:()=>fallback++});y('SDK_BOOT_START');y('RHMI_READY');A.equal(fallback,4);
+const nasty={get stack(){throw Error('unknown');},get code(){throw Error('unknown');},name:'secret'};A.equal(d.errorFields(nasty),' error=OTHER code=OTHER');
+console.log('PASS: bounded, ordered, no shell, missing/denied logger, sanitized codes and backpressure');

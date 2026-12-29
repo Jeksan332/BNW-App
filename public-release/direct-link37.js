@@ -1,0 +1,16 @@
+'use strict';
+const fs=require('fs'),p=require('path'),assert=require('assert');
+const upstream=p.resolve(process.argv[2]),stage=p.resolve(process.argv[3]),out=p.resolve(process.argv[4]);
+const l=require(p.join(upstream,'tools/oap_link.js')), d=require(p.join(upstream,'tools/test/synthetic_donor.js'));
+let b=d.bundle();
+const a='exports.OnlineApp=OnlineApp;exports.SDKError=err.SDKError;';assert(b.includes(a));b=b.replace(a,'exports.OnlineApp=global.__eqSdkFixture.OnlineApp;exports.SDKError=err.SDKError;');
+const c='exports.getLogger=function(){return{info:function(){}}};exports.sep=path.sep;';assert(b.includes(c));b=b.replace(c,'module.exports=global.__eqSdkFixture.logging;');
+const donor=p.join(p.dirname(out),'synthetic-donor-'+p.basename(out)+'.tgz');
+const pack=require(p.join(upstream,'tools/oap_pack.js'));
+const files=[{name:'javascript/app.js',data:Buffer.from(b),mode:420},{name:'javascript/diagnostic.js',data:Buffer.from(d.ENTRY),mode:420},{name:'package.json',data:Buffer.from(JSON.stringify({name:'donor_app',version:'1.0.0',main:'javascript/diagnostic.js',dependencies:{'oap-sdk':'24.10.2'}})),mode:420}];fs.writeFileSync(donor,pack.tgz(files,1700000000));
+assert(l.needsSdk(stage));
+const r=l.preparePackage(stage,out,{donors:[donor],epoch:1700000000});
+assert(r.sdk,JSON.stringify(r));assert(r.sdk.api.indexOf('OnlineApp')>=0&&r.sdk.api.indexOf('logging')>=0);
+assert(!fs.existsSync(p.join(stage,'javascript/runner.js')));
+assert(JSON.parse(fs.readFileSync(p.join(stage,'package.json'))).main==='javascript/app.js');
+console.log(JSON.stringify({route:'module',donor:r.sdk.donor,api:r.sdk.api}));
