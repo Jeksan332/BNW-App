@@ -1,0 +1,17 @@
+{
+  "apps": {
+    "getproger_eq_config": {
+      "title": "EQ DSP BMW M",
+      "description": "ID7 / ID8. Startup candidate with local runner and fixed startup interface file classifications; optional M Spectrum preview only. Native launch and audio source unverified.",
+      "author": "GetProger",
+      "icon": "getproger_eq_config.png",
+      "iconSha256": "5aea62863658a996c59e13e0a7c0354af39906ededb32d2f3dade14158e29613",
+      "texts": {
+        "ru": {
+          "title": "EQ DSP BMW M",
+          "description": "ID7 / ID8. Штатный загрузчик и диагностика файлов интерфейсов запуска; отдельная вкладка M Spectrum (предпросмотр без подключения звука и приборки). Запуск в автомобиле не подтверждён."
+        }
+      }
+    }
+  }
+}

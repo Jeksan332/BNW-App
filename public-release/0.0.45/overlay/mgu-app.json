@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "id": "getproger_eq_config",
+  "version": "0.0.45",
+  "tree": "package",
+  "modules": [
+    "src/entry.js"
+  ],
+  "sdk": [
+    "oap-sdk/src/core/OnlineApp.js",
+    "oap-sdk/src/logging/logging"
+  ],
+  "mguHmi": [
+    "ID7",
+    "ID8"
+  ]
+}
