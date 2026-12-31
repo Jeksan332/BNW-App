@@ -1,0 +1,16 @@
+{
+  "apps": {
+    "getproger_eq_config": {
+      "title": "EQ DSP BMW M",
+      "description": "ID7 / ID8. M Performance interface, adaptive ID8 renderer width, back button, stereo compact spectrum, Harman faders, visual demo and lyrics placeholder. Demo animation is not audio-reactive; real spectrum, lyrics and cluster output are not yet connected. Preserves the verified startup chain.",
+      "icon": "getproger_eq_config.png",
+      "iconSha256": "5aea62863658a996c59e13e0a7c0354af39906ededb32d2f3dade14158e29613",
+      "texts": {
+        "ru": {
+          "title": "EQ DSP BMW M",
+          "description": "ID7 / ID8. Дизайн M Performance, адаптация ширины ID8, кнопка «Назад», фейдеры Harman и компактный спектр Stereo, демо-анимация и вкладка текста песни. Демо не реагирует на музыку; реальные аудиоданные, текст и вывод на приборку пока не подключены. Запуск сохранён."
+        }
+      }
+    }
+  }
+}

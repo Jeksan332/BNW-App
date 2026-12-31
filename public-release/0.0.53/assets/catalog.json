@@ -1,0 +1,35 @@
+{
+  "schema": 2,
+  "components": [
+    {
+      "title": "EQ DSP BMW M",
+      "description": "ID7 / ID8. M Performance interface, adaptive ID8 renderer width, back button, stereo compact spectrum, Harman faders, visual demo and lyrics placeholder. Demo animation is not audio-reactive; real spectrum, lyrics and cluster output are not yet connected. Preserves the verified startup chain.",
+      "icon": "getproger_eq_config.png",
+      "iconSha256": "5aea62863658a996c59e13e0a7c0354af39906ededb32d2f3dade14158e29613",
+      "texts": {
+        "ru": {
+          "title": "EQ DSP BMW M",
+          "description": "ID7 / ID8. Дизайн M Performance, адаптация ширины ID8, кнопка «Назад», фейдеры Harman и компактный спектр Stereo, демо-анимация и вкладка текста песни. Демо не реагирует на музыку; реальные аудиоданные, текст и вывод на приборку пока не подключены. Запуск сохранён."
+        }
+      },
+      "id": "getproger_eq_config",
+      "kind": "app",
+      "version": "0.0.53",
+      "highest": "0.0.53",
+      "mguHmi": [
+        "ID7",
+        "ID8"
+      ],
+      "requires": {
+        "mgu-deploy": "0.8.57"
+      },
+      "uninstallable": true,
+      "artifact": {
+        "name": "getproger_eq_config@0.0.53.tgz",
+        "size": 737476,
+        "sha256": "355612fee8bd2c24cc91f80e89817dfd61ca7b1f85b9a24148b5c24210118106",
+        "url": "https://github.com/Jeksan332/BNW-App/releases/download/catalog/getproger_eq_config@0.0.53.tgz"
+      }
+    }
+  ]
+}
