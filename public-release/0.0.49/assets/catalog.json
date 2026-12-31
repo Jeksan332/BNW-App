@@ -1,0 +1,35 @@
+{
+  "schema": 2,
+  "components": [
+    {
+      "title": "EQ DSP BMW M",
+      "description": "ID7 / ID8. Corrected local SDK handoff between execution contexts, bounded startup diagnostics, optional M Spectrum with independent settings and improved preview rendering. Native launch and live audio unverified.",
+      "icon": "getproger_eq_config.png",
+      "iconSha256": "5aea62863658a996c59e13e0a7c0354af39906ededb32d2f3dade14158e29613",
+      "texts": {
+        "ru": {
+          "title": "EQ DSP BMW M",
+          "description": "ID7 / ID8. Исправлена передача SDK между контекстами, улучшена диагностика запуска и плавность M Spectrum, независимые настройки экрана и приборки. Реальный запуск и источник спектра пока не подтверждены."
+        }
+      },
+      "id": "getproger_eq_config",
+      "kind": "app",
+      "version": "0.0.49",
+      "highest": "0.0.49",
+      "mguHmi": [
+        "ID7",
+        "ID8"
+      ],
+      "requires": {
+        "mgu-deploy": "0.8.57"
+      },
+      "uninstallable": true,
+      "artifact": {
+        "name": "getproger_eq_config@0.0.49.tgz",
+        "size": 732334,
+        "sha256": "12ec521afcf98c3229cff40e338c0e602d006b4093286c3e5a13d1060ede9553",
+        "url": "https://github.com/Jeksan332/BNW-App/releases/download/catalog/getproger_eq_config@0.0.49.tgz"
+      }
+    }
+  ]
+}
