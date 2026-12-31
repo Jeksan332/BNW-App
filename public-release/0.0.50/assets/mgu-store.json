@@ -1,0 +1,16 @@
+{
+  "apps": {
+    "getproger_eq_config": {
+      "title": "EQ DSP BMW M",
+      "description": "ID7 / ID8. Declares the two app-scoped lifecycle interfaces required by the local SDK. Previous SDK handoff and spectrum features retained. Native launch remains unverified.",
+      "icon": "getproger_eq_config.png",
+      "iconSha256": "5aea62863658a996c59e13e0a7c0354af39906ededb32d2f3dade14158e29613",
+      "texts": {
+        "ru": {
+          "title": "EQ DSP BMW M",
+          "description": "ID7 / ID8. Добавлены две штатные декларации жизненного цикла SDK для собственного приложения. Предыдущие функции сохранены. Реальный запуск ещё не подтверждён."
+        }
+      }
+    }
+  }
+}
