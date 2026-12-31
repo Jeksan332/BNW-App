@@ -1,0 +1,16 @@
+{
+  "apps": {
+    "getproger_eq_config": {
+      "title": "EQ DSP BMW M",
+      "description": "ID7 / ID8. Adds the standard SDK Provisioning declaration identified by the real 0.0.50 startup log. Extended local descriptor diagnostics; native launch remains unverified.",
+      "icon": "getproger_eq_config.png",
+      "iconSha256": "5aea62863658a996c59e13e0a7c0354af39906ededb32d2f3dade14158e29613",
+      "texts": {
+        "ru": {
+          "title": "EQ DSP BMW M",
+          "description": "ID7 / ID8. Добавлена штатная декларация SDK Provisioning по реальному логу 0.0.50. Расширена диагностика собственных дескрипторов; нативный запуск пока не подтверждён."
+        }
+      }
+    }
+  }
+}
