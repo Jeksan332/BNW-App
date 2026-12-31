@@ -1,0 +1,16 @@
+{
+  "apps": {
+    "getproger_eq_config": {
+      "title": "EQ DSP BMW M",
+      "description": "ID7 / ID8. Larger touch / rotary bass and treble controls, live MainSink volume readback, separate Stereo and Harman views. Preserves 0.0.51 launch manifest and lifecycle. Test candidate; physical validation pending.",
+      "icon": "getproger_eq_config.png",
+      "iconSha256": "5aea62863658a996c59e13e0a7c0354af39906ededb32d2f3dade14158e29613",
+      "texts": {
+        "ru": {
+          "title": "EQ DSP BMW M",
+          "description": "ID7 / ID8. Крупные сенсорные регуляторы баса и высоких, индикация громкости, отдельные виды Stereo и Harman. Запуск и манифест 0.0.51 сохранены. Проверка на автомобиле впереди."
+        }
+      }
+    }
+  }
+}
