@@ -1,0 +1,16 @@
+{
+  "apps": {
+    "getproger_eq_config": {
+      "title": "EQ DSP BMW M",
+      "description": "ID7 / ID8. M Performance EQ, stereo and Harman controls, decorative M Spectrum DEMO. 0.0.54 integrates a foreground-only synced lyrics controller in the Lyrics tab; actual Android Auto / CarPlay metadata, licensed lyrics provider, live spectrum and cluster output are not connected. Preserves verified startup chain.",
+      "icon": "getproger_eq_config.png",
+      "iconSha256": "5aea62863658a996c59e13e0a7c0354af39906ededb32d2f3dade14158e29613",
+      "texts": {
+        "ru": {
+          "title": "EQ DSP BMW M",
+          "description": "ID7 / ID8. M Performance, Stereo и Harman, декоративная демо-анимация M Spectrum. В 0.0.54 встраивается контроллер синхронного текста во вкладку Lyrics. Реальные данные Android Auto / CarPlay, разрешённый источник текста, живой спектр и вывод на приборку пока не подключены. Рабочий запуск сохранён."
+        }
+      }
+    }
+  }
+}
